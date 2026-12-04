@@ -663,7 +663,88 @@
     .cal-day.selected { outline: 3px solid var(--primary); outline-offset: 1px; }
     .cal-day.locked { background: #f1f5f9; color: #94a3b8; box-shadow: none; }
 
-    /* ===== Writing Dropzone ===== */
+    /* ===== Writing Dropzone & AI 4-Panel Gallery ===== */
+    .writing-topic-bar {
+      background: #f8fafc;
+      border: 2px solid var(--border-neutral);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .writing-cats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .writing-cat-btn {
+      border: 2px solid var(--border-neutral);
+      background: #fff;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+    .writing-cat-btn:hover { border-color: #a5b4fc; color: var(--primary-dark); }
+    .writing-cat-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .writing-picker-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .writing-select {
+      flex: 1;
+      min-width: 210px;
+      padding: 9px 12px;
+      font-weight: 800;
+      background: #fff;
+    }
+    .writing-stage {
+      background: linear-gradient(180deg, #fffdf5 0%, #fef9e7 100%);
+      border: 2px solid #fde68a;
+      border-radius: 18px;
+      padding: 12px;
+      text-align: center;
+    }
+    .writing-stage-meta {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+    .writing-img-badge {
+      display: inline-block;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1.5px solid #fcd34d;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .writing-comic-img {
+      width: 100%;
+      max-width: 680px;
+      max-height: 520px;
+      object-fit: contain;
+      border-radius: 12px;
+      border: 2px solid #fcd34d;
+      background: #fff;
+      display: block;
+      margin: 0 auto;
+      cursor: zoom-in;
+      transition: max-width .2s ease, max-height .2s ease;
+    }
+    .writing-comic-img.zoomed {
+      max-width: 100%;
+      max-height: none;
+      cursor: zoom-out;
+    }
     .dropzone {
       border: 2.5px dashed #f59e0b;
       border-radius: 18px;
@@ -675,9 +756,183 @@
       color: #92400e;
       transition: background-color .15s ease, border-color .15s ease;
     }
+    .dropzone-compact {
+      margin-top: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      border-width: 2px;
+      border-radius: 14px;
+    }
     .dropzone:hover { background: #fef3c7; }
     .dropzone.drag { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); }
     .preview-img { max-width: 100%; max-height: 360px; border-radius: 12px; margin-top: 10px; border: 2px solid #fcd34d; display: block; margin-left: auto; margin-right: auto; }
+    .vocab-box {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1.5px dashed #fcd34d;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .vocab-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: #92400e;
+      margin-right: 4px;
+    }
+    .vocab-chip {
+      border: 1.5px solid #f59e0b;
+      background: #fff;
+      color: #92400e;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform .1s ease, background-color .15s ease;
+    }
+    .vocab-chip:hover { background: #fef3c7; transform: translateY(-1px); }
+    .vocab-chip:active { transform: translateY(0); }
+
+    /* ===== Handwritten Photo Submission & Portfolio ===== */
+    .hw-submit-box {
+      margin-top: 12px;
+      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+      border: 2px solid #6ee7b7;
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .hw-gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 12px;
+    }
+    .hw-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 20px;
+      border-radius: 14px;
+      background: #f8fafc;
+      border: 2px dashed var(--border-neutral);
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .hw-card {
+      background: #fff;
+      border: 2px solid var(--border-neutral);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform .15s ease, border-color .15s ease;
+    }
+    .hw-card:hover { border-color: #a5b4fc; transform: translateY(-2px); }
+    .hw-thumb-wrap {
+      height: 170px;
+      background: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .hw-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform .2s ease;
+    }
+    .hw-card-body {
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .hw-card-title { font-weight: 800; font-size: 14.5px; color: var(--ink); }
+    .hw-card-meta { font-size: 12px; color: var(--muted); }
+    .hw-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .hw-stamp-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .stamp-pending { background: #f1f5f9; color: #64748b; }
+    .stamp-excellent { background: #fef3c7; color: #b45309; border: 1px solid #f59e0b; }
+    .stamp-good { background: #dcfce7; color: #15803d; border: 1px solid #22c55e; }
+    .stamp-keepup { background: #e0f2fe; color: #0369a1; border: 1px solid #38bdf8; }
+    .stamp-reward { background: #ede9fe; color: #5b21b6; border: 1px solid #8b5cf6; }
+    .hw-note-preview {
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: var(--ink-warm);
+      background: #fffbeb;
+      border-radius: 8px;
+      padding: 5px 8px;
+      line-height: 1.45;
+    }
+    .hw-modal { max-width: 760px; width: 95vw; }
+    .hw-photo-frame {
+      background: #0f172a;
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-height: 55vh;
+      overflow: auto;
+    }
+    .hw-review-img {
+      max-width: 100%;
+      max-height: 50vh;
+      border-radius: 8px;
+      cursor: zoom-in;
+      transition: transform .2s ease;
+    }
+    .hw-review-img.zoomed {
+      max-width: none;
+      max-height: none;
+      width: 140%;
+      cursor: zoom-out;
+    }
+    .hw-review-summary {
+      background: #fffbeb;
+      border: 1.5px solid #fde68a;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .hw-parent-box {
+      background: #f8fafc;
+      border: 2px solid var(--border-neutral);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .hw-stamp-btn {
+      border: 2px solid var(--border-neutral);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .hw-stamp-btn.active {
+      border-color: #f59e0b;
+      background: #fef3c7;
+      color: #92400e;
+      box-shadow: 0 2px 0 #f59e0b;
+    }
 
     /* ===== Modals & Toast ===== */
     .modal-bg {
@@ -980,41 +1235,81 @@
     <!-- 4. 看圖作文工作紙 -->
     <section id="view-writing" class="view-section hidden">
       <div class="card">
-        <div class="row between" style="margin-bottom:10px;">
-          <h2 style="margin:0;font-size:18px;">✍️ 看圖作文工作紙（考卷原題特訓 + 0秒貼圖）</h2>
-          <div class="row no-print">
-            <button type="button" class="btn btn-ghost btn-sm" data-action="trigger-upload">📷 上傳四格圖</button>
-            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-clear-img" data-action="clear-writing-img">🗑️ 移除圖片</button>
-            <button type="button" class="btn btn-primary btn-sm" data-action="print-page">🖨️ 列印工作紙</button>
+        <div class="row between" style="margin-bottom:10px;gap:8px;">
+          <h2 style="margin:0;font-size:18px;">✍️ 看圖作文工作紙（AI 四格插圖庫 + 0秒貼圖）</h2>
+          <div class="row no-print" style="gap:6px;">
+            <button type="button" class="btn btn-primary btn-sm" data-action="random-writing-topic">🎲 隨機出圖</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="trigger-upload">📷 上傳考卷相片</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-clear-img" data-action="clear-writing-img">↩️ 恢復題庫原圖</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="print-page">🖨️ 列印工作紙</button>
           </div>
         </div>
+
+        <div class="writing-topic-bar no-print">
+          <div class="writing-cats">
+            <button type="button" class="writing-cat-btn active" data-action="filter-writing-cat" data-param="all">全部 (10)</button>
+            <button type="button" class="writing-cat-btn" data-action="filter-writing-cat" data-param="節日家庭">🏮 節日家庭</button>
+            <button type="button" class="writing-cat-btn" data-action="filter-writing-cat" data-param="品德助人">💛 品德助人</button>
+            <button type="button" class="writing-cat-btn" data-action="filter-writing-cat" data-param="校園生活">🏫 校園生活</button>
+            <button type="button" class="writing-cat-btn" data-action="filter-writing-cat" data-param="郊遊自然">🌿 郊遊自然</button>
+          </div>
+          <div class="writing-picker-row">
+            <button type="button" class="btn btn-ghost btn-sm" data-action="prev-writing-topic" aria-label="上一套題目">◀ 上一題</button>
+            <select id="writing-topic-select" class="inp writing-select" aria-label="選擇看圖作文題目"></select>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="next-writing-topic" aria-label="下一套題目">下一題 ▶</button>
+            <span class="tag num" id="writing-topic-counter">第 1 / 10 套</span>
+          </div>
+        </div>
+
         <input type="file" id="writing-file" accept="image/*" class="hidden" />
-        <div class="dropzone no-print" id="writing-drop" data-action="trigger-upload">
-          <div>🖼️ 點擊選擇圖片、拖放四格圖至此，或直接按 <strong>Ctrl+V / 貼上</strong> 考卷相片（0秒即開）</div>
-          <img id="writing-preview" class="preview-img hidden" alt="四格看圖預覽" />
+        <div class="writing-stage">
+          <div class="writing-stage-meta no-print">
+            <span class="writing-img-badge" id="writing-img-badge">🎨 AI 繪本四格圖（點擊圖片放大）</span>
+          </div>
+          <img id="writing-preview" class="writing-comic-img" src="images/writing/01_midautumn.jpg" alt="四格看圖插圖" data-action="toggle-writing-zoom" />
+        </div>
+        <div class="dropzone dropzone-compact no-print" id="writing-drop" data-action="trigger-upload">
+          🖼️ 想用學校考卷題目？點擊選擇、拖放相片，或直接按 <strong>Ctrl+V / 貼上</strong> 即時替換上方圖片
         </div>
 
-        <div class="passage-box" style="margin-top:12px;">
-          <strong>📝 考卷實戰題目：《慶祝中秋節》（四格細節錦囊）</strong><br>
-          • <strong>圖 1（起因）：</strong>晚上在家中吃團年飯——別漏寫<strong>爺爺、奶奶</strong>！桌上菜餚<strong>香噴噴</strong>，一家五口融洽用餐。<br>
-          • <strong>圖 2（經過）：</strong>公園賞花燈——公園<strong>人山人海</strong>，有<strong>巨型熊貓花燈、玉兔、大月餅和湯麵花燈</strong>（花燈只能欣賞，別寫「吃這個東西」）。<br>
-          • <strong>圖 3（高潮）：</strong>提燈籠遊玩——小朋友頭戴<strong>兔耳朵頭飾</strong>，手持<strong>星星燈籠和兔子燈籠</strong>開心奔跑。<br>
-          • <strong>圖 4（結果）：</strong>賞月吃月餅——一家人在公園圓桌旁賞<strong>月亮</strong>、吃<strong>月餅</strong>，最後<strong>依依不捨</strong>回家，點明「一家人團聚在一起非常重要」。
+        <div class="passage-box" id="writing-tips-box" style="margin-top:12px;"></div>
+
+        <!-- 手寫原稿紙影相交卷區 -->
+        <div class="hw-submit-box no-print">
+          <div>
+            <strong style="font-size:15.5px;color:#065f46;">📸 手寫原稿紙交卷（免打字！）</strong>
+            <div style="font-size:13px;color:#047857;margin-top:2px;">小朋友喺紙上寫完作文後，直接用 iPad 影相交卷，存入下面「手寫作文集」等家長批改打星與發獎金！</div>
+          </div>
+          <div class="row" style="gap:8px;">
+            <input type="file" id="hw-camera-input" accept="image/*" capture="environment" class="hidden" />
+            <input type="file" id="hw-album-input" accept="image/*" class="hidden" />
+            <button type="button" class="btn btn-primary" data-action="hw-take-photo">📸 直接影相交作文</button>
+            <button type="button" class="btn btn-ghost" data-action="hw-pick-album">🖼️ 從相簿揀相片</button>
+          </div>
         </div>
 
-        <div class="row between" style="margin-bottom:6px;">
+        <div class="row between" style="margin-bottom:6px;margin-top:14px;">
           <label for="writing-text" style="font-weight:800;font-size:14px;">
-            作文輸入區（實得字數：<span id="word-count" class="num">0</span> 字，目標 150 字以上）：
+            電子打字練習區（選用，實得字數：<span id="word-count" class="num">0</span> 字，目標 150 字以上）：
           </label>
           <span class="tag ok" id="writing-save-status">💾 自動存檔</span>
         </div>
-        <textarea id="writing-text" class="inp" rows="7" placeholder="請在這裡輸入《慶祝中秋節》或其他四格看圖作文...（系統會自動保存草稿）"></textarea>
+        <textarea id="writing-text" class="inp" rows="6" placeholder="請在這裡輸入四格看圖作文...（系統會自動按題目保存草稿）"></textarea>
         <div class="row no-print" style="margin-top:10px;">
           <button type="button" class="btn btn-cn" data-action="check-writing">🔍 作文錯別字雷達與書面語檢測</button>
           <button type="button" class="btn btn-ghost" data-action="insert-sample">✨ 填入高分開頭示範</button>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-writing" data-action="clear-writing">🧹 清空草稿</button>
         </div>
         <div id="writing-report" class="feedback hidden"></div>
+      </div>
+
+      <!-- 我的手寫作文集 -->
+      <div class="card no-print" style="margin-top:14px;">
+        <div class="row between" style="margin-bottom:10px;">
+          <h3 style="margin:0;font-size:17px;">📚 我的手寫作文集（本機永久保存）</h3>
+          <span class="tag ok num" id="hw-gallery-count">已交 0 篇</span>
+        </div>
+        <div id="hw-gallery-grid" class="hw-gallery-grid"></div>
       </div>
     </section>
 
@@ -1137,6 +1432,58 @@
     </div>
   </div>
 
+  <!-- 手寫作文相片檢視與家長批改 Modal -->
+  <div id="modal-hw-review" class="modal-bg hidden" data-modal-bg="hw-review">
+    <div class="modal hw-modal" role="dialog" aria-modal="true" aria-labelledby="hw-review-title">
+      <div class="row between" style="margin-bottom:8px;gap:8px;">
+        <div>
+          <h3 id="hw-review-title" style="margin:0;">📄 手寫作文作品</h3>
+          <div id="hw-review-meta" class="num" style="font-size:12.5px;color:var(--muted);margin-top:2px;"></div>
+        </div>
+        <div class="row" style="gap:6px;">
+          <button type="button" class="btn btn-ghost btn-sm" data-action="hw-rotate-photo">🔄 旋轉 90°</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="hw-download-photo">⬇️ 下載</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="close-modal">✕ 關閉</button>
+        </div>
+      </div>
+
+      <div class="hw-photo-frame">
+        <img id="hw-review-img" class="hw-review-img" alt="小朋友手寫作文相片" data-action="hw-toggle-zoom" />
+      </div>
+      <div style="text-align:center;font-size:12px;color:var(--muted);margin:4px 0 10px;">點擊相片可放大／縮小檢視手寫字跡</div>
+
+      <div id="hw-review-summary" class="hw-review-summary"></div>
+
+      <div class="hw-parent-box">
+        <div id="hw-parent-lock">
+          <strong style="font-size:14px;">🔐 家長批改打星／發放獎金</strong>
+          <div class="row" style="margin-top:8px;gap:8px;">
+            <input type="password" id="hw-pin-input" class="inp" style="max-width:170px;" inputmode="numeric" maxlength="8" placeholder="輸入家長密碼" />
+            <button type="button" class="btn btn-primary btn-sm" data-action="hw-unlock-parent">解鎖批改</button>
+          </div>
+          <div id="hw-pin-hint" style="font-size:12px;color:var(--muted);margin-top:4px;"></div>
+          <div id="hw-pin-error" class="feedback fb-err hidden" style="margin-top:6px;">家長密碼不正確，請重試。</div>
+        </div>
+
+        <div id="hw-parent-grade" class="hidden">
+          <strong style="font-size:14px;display:block;margin-bottom:8px;">⭐ 家長批改區（已解鎖）</strong>
+          <div class="row" style="gap:6px;margin-bottom:10px;">
+            <button type="button" class="hw-stamp-btn" data-action="hw-set-stamp" data-param="excellent">🌟 優秀作品</button>
+            <button type="button" class="hw-stamp-btn" data-action="hw-set-stamp" data-param="good">👍 寫得很好</button>
+            <button type="button" class="hw-stamp-btn" data-action="hw-set-stamp" data-param="keepup">✏️ 繼續加油</button>
+          </div>
+          <label for="hw-parent-note" style="font-size:13px;font-weight:800;display:block;margin-bottom:4px;">💬 給小朋友的評語（選填）：</label>
+          <textarea id="hw-parent-note" class="inp" rows="2" placeholder="例如：字跡工整，有寫出四格重點，繼續加油！"></textarea>
+          <div class="row between" style="margin-top:8px;gap:8px;">
+            <button type="button" class="btn btn-cn btn-sm" data-action="hw-save-review">💾 儲存印章與評語</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-hw-delete" data-action="hw-delete-submission">🗑️ 刪除此篇紀錄</button>
+          </div>
+          <div id="hw-reward-area" style="margin-top:12px;padding-top:10px;border-top:1.5px dashed #fcd34d;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script>
@@ -1158,6 +1505,8 @@
         parentPin: DEFAULT_PIN,
         sfxEnabled: true,
         writingDraft: '',
+        writingTopicId: '01_midautumn',
+        writingDrafts: {},
         unlockedDates: {},
         days: {},
         mistakes: { cn: [], en: [], math: [] },
@@ -1185,6 +1534,8 @@
           parentPin: typeof parsed.parentPin === 'string' && parsed.parentPin.length >= 4 ? parsed.parentPin : DEFAULT_PIN,
           sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : true,
           writingDraft: typeof parsed.writingDraft === 'string' ? parsed.writingDraft : '',
+          writingTopicId: typeof parsed.writingTopicId === 'string' && parsed.writingTopicId ? parsed.writingTopicId : '01_midautumn',
+          writingDrafts: parsed.writingDrafts && typeof parsed.writingDrafts === 'object' ? parsed.writingDrafts : {},
           unlockedDates: parsed.unlockedDates && typeof parsed.unlockedDates === 'object' ? parsed.unlockedDates : {},
           days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {},
           mistakes: {
@@ -2518,7 +2869,7 @@
           </div>
           <div class="portal-card" data-action="nav" data-param="writing">
             <strong style="font-size:15.5px;margin-bottom:4px;">✍️ 看圖作文工作紙</strong>
-            <p style="font-size:12.5px;color:var(--muted);margin:0 0 10px;">貼上四格看圖相片，使用錯別字雷達與口語轉書面語檢測器。</p>
+            <p style="font-size:12.5px;color:var(--muted);margin:0 0 10px;">內置 10 套高清四格漫畫題庫，支援隨機出圖、貼上相片與錯別字雷達。</p>
             <button type="button" class="btn btn-ghost btn-sm" style="width:100%;">開始寫作練習</button>
           </div>
           <div class="portal-card" data-action="nav" data-param="mistakes">
@@ -3246,7 +3597,322 @@
       setTimeout(cleanup, 1200);
     }
 
-    /* ==================== 10. 看圖作文錯別字雷達與草稿保存 ==================== */
+    /* ==================== 10. 看圖作文 AI 四格插圖題庫、錯別字雷達與草稿保存 ==================== */
+    const WRITING_TOPICS = [
+      {
+        id: '01_midautumn',
+        shortTitle: '慶祝中秋節',
+        title: '《慶祝中秋節》',
+        category: '節日家庭',
+        img: 'images/writing/01_midautumn.jpg',
+        tips: [
+          { label: '圖 1（起因）', html: '晚上在家中吃團年飯——別漏寫<strong>爺爺、奶奶</strong>！桌上菜餚<strong>香噴噴</strong>，一家五口融洽用餐。', plain: '晚上在家中吃團年飯，別漏寫爺爺和奶奶，桌上菜餚香噴噴，一家五口融洽用餐' },
+          { label: '圖 2（經過）', html: '公園賞花燈——公園<strong>人山人海</strong>，有<strong>巨型熊貓花燈、玉兔、大月餅和湯麵花燈</strong>（花燈只能欣賞，別寫「吃這個東西」）。', plain: '公園賞花燈，公園人山人海，有巨型熊貓、玉兔、大月餅和湯麵花燈' },
+          { label: '圖 3（高潮）', html: '提燈籠遊玩——小朋友頭戴<strong>兔耳朵頭飾</strong>，手持<strong>星星燈籠和兔子燈籠</strong>開心奔跑。', plain: '提燈籠遊玩，小朋友頭戴兔耳朵頭飾，手持星星燈籠和兔子燈籠開心奔跑' },
+          { label: '圖 4（結果）', html: '賞月吃月餅——一家人在公園圓桌旁賞<strong>月亮</strong>、吃<strong>月餅</strong>，最後<strong>依依不捨</strong>回家，點明團聚的溫暖。', plain: '一家人在公園圓桌旁賞月亮、吃月餅，最後依依不捨回家，點明團聚的可貴' }
+        ],
+        vocab: ['天清氣朗', '香噴噴', '人山人海', '五彩繽紛', '興高采烈', '皎潔', '依依不捨', '團圓'],
+        sampleOpening: '中秋節晚上，天清氣朗，皎潔的月亮掛在夜空中。我和爺爺、奶奶、爸爸、媽媽一家五口在飯廳吃了一頓香噴噴的團年飯。飯後，我們一起去公園賞花燈，那裏人山人海，十分熱鬧。',
+        detailChecks: [
+          { anyOf: ['爺爺', '奶奶'], msg: '圖 1 飯桌旁還有「爺爺」和「奶奶」，記得寫進去喔！' },
+          { anyOf: ['花燈', '燈籠'], msg: '圖 2 和圖 3 有各式「花燈」和「燈籠」，可以具體描寫熊貓、玉兔或星星燈籠！' }
+        ],
+        typoWatch: ['朗', '菜', '噴', '節', '樂', '餅', '亮', '捨', '忘']
+      },
+      {
+        id: '02_lost_wallet',
+        shortTitle: '拾金不昧',
+        title: '《拾金不昧（公園執到銀包）》',
+        category: '品德助人',
+        img: 'images/writing/02_lost_wallet.jpg',
+        tips: [
+          { label: '圖 1（起因）', html: '放學經過公園，發現木長椅上遺留了一個<strong>棕色皮銀包</strong>，四周空無一人。', plain: '放學經過公園，發現木長椅上遺留了一個棕色皮銀包' },
+          { label: '圖 2（經過）', html: '主角拾起銀包心裏思考：失主一定很<strong>焦急</strong>，於是決定<strong>拾金不昧</strong>，留在原地等候。', plain: '主角拾起銀包想到失主一定很焦急，決定拾金不昧留在原地等候' },
+          { label: '圖 3（高潮）', html: '一位滿頭白髮的<strong>老伯伯</strong>慌張地跑回來尋找，主角立刻上前<strong>雙手奉還</strong>銀包。', plain: '一位白髮老伯伯慌張跑回來尋找，主角主動上前雙手奉還銀包' },
+          { label: '圖 4（結果）', html: '伯伯失而復得，<strong>眉開眼笑</strong>地豎起大拇指稱讚和道謝，主角感到<strong>助人為快樂之本</strong>。', plain: '伯伯眉開眼笑地豎起大拇指稱讚道謝，主角感到助人為快樂之本' }
+        ],
+        vocab: ['陽光普照', '拾金不昧', '焦急萬分', '原地等候', '雙手奉還', '失而復得', '眉開眼笑', '連聲道謝'],
+        sampleOpening: '一個陽光普照的下午，我放學後背着書包經過家附近的公園。走近一張木長椅時，我突然發現椅子上放着一個棕色的皮銀包，但四周卻不見主人的蹤影。',
+        detailChecks: [
+          { anyOf: ['銀包', '錢包'], msg: '記得寫出在長椅上發現了「銀包（或錢包）」喔！' },
+          { anyOf: ['伯伯', '爺爺', '老伯', '失主'], msg: '圖 3 和圖 4 有焦急找回銀包的「伯伯／失主」，記得描寫他的神情與感謝！' }
+        ],
+        typoWatch: ['拾', '昧', '椅', '焦', '急', '還', '讚', '謝']
+      },
+      {
+        id: '03_help_housework',
+        shortTitle: '媽媽的小幫手',
+        title: '《媽媽的小幫手（家居大掃除）》',
+        category: '節日家庭',
+        img: 'images/writing/03_help_housework.jpg',
+        tips: [
+          { label: '圖 1（起因）', html: '週末看見媽媽做完家務後坐在沙發上<strong>疲憊不堪</strong>、滿頭大汗地擦額頭，主角非常心疼。', plain: '週末看見媽媽坐在沙發上疲憊不堪、滿頭大汗，主角非常心疼' },
+          { label: '圖 2（經過）', html: '主角穿上<strong>黃色圍裙</strong>，主動拿起<strong>掃把</strong>認真地把客廳地板掃得乾乾淨淨。', plain: '主角穿上黃色圍裙，主動拿起掃把認真把客廳地板掃乾淨' },
+          { label: '圖 3（高潮）', html: '一時不小心撞翻了<strong>藍色水桶</strong>，水灑了一地；主角沒有慌亂，馬上蹲下來用<strong>白毛巾</strong>抹乾。', plain: '不小心撞翻藍色水桶弄濕地板，主角馬上蹲下來用毛巾把水抹乾' },
+          { label: '圖 4（結果）', html: '客廳變得<strong>一塵不染</strong>、閃閃發亮，媽媽開心地緊緊<strong>擁抱</strong>主角，讚美她真是懂事的小幫手。', plain: '客廳一塵不染閃閃發亮，媽媽開心擁抱主角，讚美她懂事' }
+        ],
+        vocab: ['疲憊不堪', '汗流浹背', '主動幫忙', '小心翼翼', '手忙腳亂', '一塵不染', '閃閃發亮', '懂事孝順'],
+        sampleOpening: '星期六下午，我看見媽媽忙完家務後，累得坐在沙發上不停擦汗，臉上滿是疲倦。我心裏很心疼，決定化身「媽媽的小幫手」，替她打掃客廳。',
+        detailChecks: [
+          { anyOf: ['媽媽', '母親'], msg: '記得描寫「媽媽」原本疲倦和最後感動擁抱的變化！' },
+          { anyOf: ['水桶', '毛巾', '掃把', '掃地'], msg: '圖 2 的「掃地」和圖 3 打翻「水桶」的波折很生動，寫進去故事會更精彩！' }
+        ],
+        typoWatch: ['疲', '憊', '掃', '圍', '裙', '桶', '擦', '塵', '抱']
+      },
+      {
+        id: '04_rainy_umbrella',
+        shortTitle: '雨中送暖',
+        title: '《雨中送暖（共撐一把雨傘）》',
+        category: '校園生活',
+        img: 'images/writing/04_rainy_umbrella.jpg',
+        tips: [
+          { label: '圖 1（起因）', html: '放學時天空烏雲密布，下起<strong>傾盆大雨</strong>，同學忘記帶傘，站在「香港小學」校門前<strong>焦急發愁</strong>。', plain: '放學時下起傾盆大雨，同學忘記帶雨傘，站在校門口焦急發愁' },
+          { label: '圖 2（經過）', html: '主角撐着一把鮮艷的<strong>黃色雨傘</strong>走過來，親切地微笑並主動邀請同學一起共撐雨傘回家。', plain: '主角撐着黃色雨傘走過來，主動邀請同學一起共撐雨傘回家' },
+          { label: '圖 3（高潮）', html: '兩人在雨中<strong>肩並肩</strong>同行，主角把雨傘偷偷偏向同學那邊，自己的肩膀卻被雨水淋濕了一點。', plain: '兩人在雨中肩並肩同行，主角把傘偏向同學，自己肩膀淋濕了一點' },
+          { label: '圖 4（結果）', html: '安全到達「寶翠花園」樓下，同學沒有淋濕，兩人開心地<strong>揮手道別</strong>，友誼變得更深厚。', plain: '安全到達屋苑樓下，兩人開心揮手道別，友誼更加深厚' }
+        ],
+        vocab: ['烏雲密布', '傾盆大雨', '眉頭緊鎖', '主動邀請', '肩並肩', '樂於助人', '感動不已', '揮手道別'],
+        sampleOpening: '放學鐘聲剛響起，原本晴朗的天空突然烏雲密布，下起了傾盆大雨。我撐開書包裏的黃色雨傘走到校門口，看見同班同學小美站在門廊下眉頭緊鎖，原來她忘記帶雨傘了。',
+        detailChecks: [
+          { anyOf: ['雨傘', '傘', '遮'], msg: '記得用書面語「雨傘」（避免口語「遮」），並描寫「黃色雨傘」喔！' },
+          { anyOf: ['同學', '朋友'], msg: '記得寫出跟「同學」一起共撐雨傘的互動與感受！' }
+        ],
+        typoWatch: ['傾', '盆', '傘', '淋', '濕', '肩', '謝', '揮']
+      },
+      {
+        id: '05_sports_day',
+        shortTitle: '難忘的運動會接力賽',
+        title: '《難忘的運動會接力賽》',
+        category: '校園生活',
+        img: 'images/writing/05_sports_day.jpg',
+        tips: [
+          { label: '圖 1（起因）', html: '學校運動會氣氛熱烈，跑道旁彩旗飄揚，主角站在紅色跑道上<strong>全神貫注</strong>準備接棒。', plain: '學校運動會彩旗飄揚，主角站在紅色跑道上全神貫注準備接棒' },
+          { label: '圖 2（經過）', html: '隊友奮力跑來遞上<strong>紅色接力棒</strong>，主角穩穩接過後立刻<strong>全力衝刺</strong>向前奔跑。', plain: '隊友遞上紅色接力棒，主角穩穩接過後全力向前衝刺' },
+          { label: '圖 3（高潮）', html: '比賽途中主角不小心<strong>絆倒摔在跑道上</strong>，膝蓋擦傷流血，但他咬緊牙關沒有放棄，馬上爬起來繼續跑。', plain: '主角不小心摔倒擦傷膝蓋，但他咬緊牙關不放棄，馬上爬起來繼續跑' },
+          { label: '圖 4（結果）', html: '主角堅持衝過白色<strong>終點線</strong>，老師和同學在跑道旁<strong>熱烈鼓掌歡呼</strong>，為他的體育精神喝采。', plain: '主角衝過終點線，老師和同學在旁邊熱烈鼓掌歡呼，讚揚他的堅持' }
+        ],
+        vocab: ['彩旗飄揚', '全神貫注', '全力衝刺', '咬緊牙關', '堅持不懈', '熱烈鼓掌', '體育精神', '雖敗猶榮'],
+        sampleOpening: '一年一度的學校運動會終於來臨了！操場上彩旗飄揚，歡呼聲此起彼落。我代表班級參加最緊張刺激的接力賽，站在跑道上深吸一口氣，雙眼緊緊盯着跑來的隊友。',
+        detailChecks: [
+          { anyOf: ['接力', '接力棒', '跑道'], msg: '記得寫清楚這是「接力賽」和傳遞「接力棒」的過程！' },
+          { anyOf: ['跌倒', '摔倒', '膝蓋', '擦傷'], msg: '圖 3「跌倒擦傷卻爬起來繼續跑」是整篇作文最高分的高潮情節，千萬別漏掉！' }
+        ],
+        typoWatch: ['賽', '棒', '衝', '刺', '膝', '蓋', '堅', '持', '掌']
+      },
+      {
+        id: '06_ocean_park',
+        shortTitle: '快樂的海洋公園一日遊',
+        title: '《快樂的海洋公園一日遊》',
+        category: '郊遊自然',
+        img: 'images/writing/06_ocean_park.jpg',
+        tips: [
+          { label: '圖 1（起因）', html: '風和日麗的假期早上，一家三口手牽手、<strong>興高采烈</strong>地拿着門票走進<strong>海洋公園</strong>，背後還有登山纜車。', plain: '風和日麗的早上，一家三口興高采烈拿門票走進海洋公園' },
+          { label: '圖 2（經過）', html: '走進蔚藍色的<strong>海洋館海底隧道</strong>，頭頂有大海龜、巨型<strong>魔鬼魚</strong>和五彩斑斕的熱帶魚游過，令人<strong>目不暇給</strong>。', plain: '走進海洋館海底隧道，看到海龜、魔鬼魚和五彩斑斕的熱帶魚' },
+          { label: '圖 3（高潮）', html: '在海洋劇場看台欣賞精彩表演，兩條聰明的<strong>海豚</strong>高高躍出水面穿過圓圈，全家拍手歡呼。', plain: '在海洋劇場看到兩條海豚躍出水面穿過圓圈，全家拍手歡呼' },
+          { label: '圖 4（結果）', html: '黃昏夕陽西下，主角懷裏抱着可愛的<strong>海豚毛公仔</strong>，一家人在大門前拍照留念，<strong>滿載而歸</strong>。', plain: '黃昏時主角抱着海豚公仔，一家人在大門前合照，滿載而歸' }
+        ],
+        vocab: ['風和日麗', '興高采烈', '五彩斑斕', '目不暇給', '活潑可愛', '拍手歡呼', '夕陽西下', '滿載而歸'],
+        sampleOpening: '星期日早上，天公造美，風和日麗。爸爸和媽媽帶我到夢寐以求的香港海洋公園遊玩。我們手牽着手，拿着門票興高采烈地踏入公園大門，遠處還看見一部部纜車在山間緩緩移動。',
+        detailChecks: [
+          { anyOf: ['海洋館', '水族館', '隧道', '海龜', '魔鬼魚', '魚'], msg: '圖 2 是在海底隧道欣賞「海龜、魔鬼魚和熱帶魚」，可以多寫一點形容詞！' },
+          { anyOf: ['海豚'], msg: '圖 3 的「海豚表演」和圖 4 的「海豚公仔」前後呼應，記得寫進去喔！' }
+        ],
+        typoWatch: ['洋', '纜', '隧', '龜', '豚', '躍', '鼓', '念']
+      },
+      {
+        id: '07_helping_elderly',
+        shortTitle: '扶老奶奶過馬路',
+        title: '《扶老奶奶過馬路》',
+        category: '品德助人',
+        img: 'images/writing/07_helping_elderly.jpg',
+        tips: [
+          { label: '圖 1（起因）', html: '放學經過熱鬧的十字路口，看見一位白髮蒼蒼的<strong>老奶奶</strong>提着兩大袋沉重的蔬菜，累得滿頭大汗。', plain: '在十字路口看見一位白髮老奶奶提着兩大袋沉重的蔬菜，累得滿頭大汗' },
+          { label: '圖 2（經過）', html: '綠色行人燈亮起，主角馬上主動上前微笑，幫老奶奶提走其中一袋菜，並輕輕<strong>攙扶</strong>着她。', plain: '綠燈亮起，主角主動幫老奶奶提一袋菜並輕輕攙扶她' },
+          { label: '圖 3（高潮）', html: '兩人一步一步穩穩走過<strong>斑馬線</strong>，停在線後的紅色<strong>的士司機</strong>也友善地微笑等候。', plain: '兩人慢慢走過斑馬線，停在線後的紅色的士司機友善微笑等候' },
+          { label: '圖 4（結果）', html: '安全到達對面行人路，老奶奶慈祥地拍拍主角的肩膀<strong>連聲道謝</strong>，主角開心地揮手告別。', plain: '安全過馬路後，老奶奶拍拍主角肩膀道謝，主角開心揮手告別' }
+        ],
+        vocab: ['車水馬龍', '白髮蒼蒼', '步履蹣跚', '主動上前', '小心翼翼', '斑馬線', '慈祥微笑', '助人為樂'],
+        sampleOpening: '放學回家的路上，街道上車水馬龍，十分熱鬧。當我走到十字路口等候過馬路時，看見一位白髮蒼蒼的老奶奶手裏提着兩大袋沉甸甸的蔬菜，正吃力地擦着額頭上的汗水。',
+        detailChecks: [
+          { anyOf: ['奶奶', '婆婆', '老婆婆'], msg: '記得描寫「老奶奶／婆婆」提着沉重蔬菜的模樣！' },
+          { anyOf: ['馬路', '斑馬線', '綠燈'], msg: '圖 2 和圖 3 有「綠燈」和走過「斑馬線」的安全細節，記得寫進去喔！' }
+        ],
+        typoWatch: ['街', '蔬', '菜', '扶', '斑', '線', '肩', '膀']
+      },
+      {
+        id: '08_baking_cake',
+        shortTitle: '為媽媽做生日蛋糕',
+        title: '《為媽媽做生日蛋糕》',
+        category: '節日家庭',
+        img: 'images/writing/08_baking_cake.jpg',
+        tips: [
+          { label: '圖 1（起因）', html: '今天是媽媽的生日，主角和爸爸穿上圍裙，偷偷在廚房準備<strong>麵粉、雞蛋和牛奶</strong>，想給媽媽一個驚喜。', plain: '媽媽生日當天，主角和爸爸在廚房準備麵粉、雞蛋和牛奶，想給媽媽驚喜' },
+          { label: '圖 2（經過）', html: '主角興致勃勃地用打蛋器<strong>攪拌麵糊</strong>，臉蛋和鼻尖不小心沾上白麵粉，像隻小花貓，逗得爸爸哈哈大笑。', plain: '主角用力攪拌麵糊，臉上沾了白麵粉，逗得爸爸哈哈大笑' },
+          { label: '圖 3（高潮）', html: '蛋糕出爐塗上雪白忌廉後，父女倆<strong>小心翼翼</strong>地放上紅通通的<strong>士多啤梨（草莓）</strong>並插上彩色蠟燭。', plain: '蛋糕塗上忌廉後，父女倆小心放上草莓和插上彩色蠟燭' },
+          { label: '圖 4（結果）', html: '晚上點燃蠟燭唱起生日歌，媽媽驚喜得雙手合十、<strong>感動不已</strong>，一家人度過溫馨的生日夜。', plain: '晚上點燃蠟燭唱生日歌，媽媽驚喜又感動，一家人溫馨慶祝' }
+        ],
+        vocab: ['別出心裁', '興致勃勃', '香氣撲鼻', '小心翼翼', '五彩繽紛', '驚喜萬分', '感動不已', '溫馨甜蜜'],
+        sampleOpening: '今天是媽媽的生日，為了給平日辛勞的她一個難忘的驚喜，我和爸爸決定親手做一個草莓生日蛋糕！我們繫上圍裙，在廚房桌上整齊地排好麵粉、雞蛋和新鮮牛奶。',
+        detailChecks: [
+          { anyOf: ['爸爸', '父親'], msg: '圖 1 至圖 4 都是和「爸爸」一起合作做蛋糕的，別忘記寫爸爸喔！' },
+          { anyOf: ['蛋糕', '蠟燭', '草莓', '士多啤梨'], msg: '記得描寫裝飾「蛋糕」、「草莓」和點燃「蠟燭」的細節！' }
+        ],
+        typoWatch: ['驚', '喜', '麵', '攪', '拌', '蛋', '糕', '蠟', '燭']
+      },
+      {
+        id: '09_stray_puppy',
+        shortTitle: '救助受傷的小狗',
+        title: '《救助受傷的小狗》',
+        category: '品德助人',
+        img: 'images/writing/09_stray_puppy.jpg',
+        tips: [
+          { label: '圖 1（起因）', html: '和爸爸散步經過公園草叢時，發現一隻<strong>前腳受傷</strong>、全身<strong>瑟瑟發抖</strong>的小黃狗，眼神非常無助。', plain: '和爸爸經過公園草叢，發現一隻前腳受傷、瑟瑟發抖的小黃狗' },
+          { label: '圖 2（經過）', html: '主角於心不忍，立刻用柔軟的<strong>藍色毛巾</strong>輕輕包住小狗抱在懷裏，與爸爸急忙趕往<strong>獸醫診所</strong>。', plain: '主角用藍色毛巾輕輕包住小狗抱在懷裏，和爸爸趕去獸醫診所' },
+          { label: '圖 3（高潮）', html: '善良的<strong>女獸醫</strong>細心地替小狗清洗傷口並<strong>包紮繃帶</strong>，小狗不再害怕，開心地搖起尾巴。', plain: '獸醫細心幫小狗包紮繃帶，小狗不再害怕，開心地搖起尾巴' },
+          { label: '圖 4（結果）', html: '一家人決定<strong>收養</strong>這隻可愛的小狗；回到家後，戴着小領巾的小狗大口吃着狗糧，成為家裏的新成員。', plain: '一家人決定收養小狗，帶回家讓它吃狗糧，成為家裏的新成員' }
+        ],
+        vocab: ['瑟瑟發抖', '於心不忍', '小心翼翼', '心急如焚', '細心包紮', '搖尾示好', '愛護動物', '喜出望外'],
+        sampleOpening: '星期六下午，我和爸爸沿着綠樹成蔭的小路散步。突然，草叢裏傳來一陣微弱的「嗚嗚」聲，我們走近一看，竟然發現一隻可愛的小黃狗縮在地上瑟瑟發抖，原來牠的前腳受傷了！',
+        detailChecks: [
+          { anyOf: ['小狗', '黃狗', '狗狗'], msg: '記得描寫「小狗」原本害怕發抖、治療後搖尾巴的可愛轉變！' },
+          { anyOf: ['獸醫', '診所', '包紮', '繃帶'], msg: '圖 3 帶小狗去「獸醫」診所「包紮」是非常重要的情節喔！' }
+        ],
+        typoWatch: ['叢', '抖', '裹', '獸', '醫', '診', '紮', '養']
+      },
+      {
+        id: '10_library_manners',
+        shortTitle: '圖書館的小插曲',
+        title: '《圖書館的小插曲》',
+        category: '校園生活',
+        img: 'images/writing/10_library_manners.jpg',
+        tips: [
+          { label: '圖 1（起因）', html: '週末到公共<strong>圖書館</strong>借書，主角看中一本放在高層書架上的故事書，<strong>踮起腳尖</strong>也差一點點才摸到。', plain: '週末到圖書館看中書架高處的故事書，踮起腳尖也摸不到' },
+          { label: '圖 2（經過）', html: '這時走廊上有兩個頑皮的小男孩<strong>大聲嬉笑、互相追逐</strong>，吵得旁邊專心看書的讀者個個<strong>皺起眉頭</strong>。', plain: '兩個頑皮男孩在書架間大聲嬉笑追逐，令旁邊的讀者皺起眉頭' },
+          { label: '圖 3（高潮）', html: '溫柔的<strong>圖書管理員阿姨</strong>走過來，豎起食指輕聲提醒兩名男孩要<strong>保持安靜</strong>，並順手幫主角拿下心儀的故事書。', plain: '圖書管理員輕聲提醒兩名男孩保持安靜，並幫主角拿下故事書' },
+          { label: '圖 4（結果）', html: '兩名男孩知錯能改，大家一同安靜地坐在陽光充足的窗邊木桌旁，<strong>津津有味</strong>地享受閱讀時光。', plain: '男孩知錯能改，大家一起安靜坐在窗邊專心閱讀故事書' }
+        ],
+        vocab: ['書香處處', '踮起腳尖', '大聲喧嘩', '皺起眉頭', '保持安靜', '知錯能改', '專心致志', '津津有味'],
+        sampleOpening: '星期六上午，我來到寬敞明亮的公共圖書館找故事書。我沿着高高的書架慢慢挑選，終於在最上一層發現一本吸引人的繪本，可是書架太高了，我踮起腳尖還是拿不到。',
+        detailChecks: [
+          { anyOf: ['圖書館', '書架', '故事書'], msg: '記得寫出在「圖書館」挑選故事書的場景！' },
+          { anyOf: ['安靜', '管理員', '追逐', '吵鬧', '喧嘩'], msg: '圖 2 和圖 3 的「追逐吵鬧」與「管理員提醒保持安靜」是本題的品德重點喔！' }
+        ],
+        typoWatch: ['館', '架', '踮', '喧', '嘩', '皺', '靜', '津']
+      }
+    ];
+
+    let writingCatFilter = 'all';
+    let writingCustomImg = null;
+
+    function getFilteredWritingTopics() {
+      if (writingCatFilter === 'all') return WRITING_TOPICS;
+      return WRITING_TOPICS.filter(t => t.category === writingCatFilter);
+    }
+
+    function getCurrentWritingTopic() {
+      return WRITING_TOPICS.find(t => t.id === state.writingTopicId) || WRITING_TOPICS[0];
+    }
+
+    function getWritingDraftFor(topicId) {
+      if (state.writingDrafts && typeof state.writingDrafts[topicId] === 'string') {
+        return state.writingDrafts[topicId];
+      }
+      if (topicId === '01_midautumn' && typeof state.writingDraft === 'string') {
+        return state.writingDraft;
+      }
+      return '';
+    }
+
+    function saveCurrentWritingDraft(val) {
+      const topic = getCurrentWritingTopic();
+      if (!state.writingDrafts || typeof state.writingDrafts !== 'object') state.writingDrafts = {};
+      state.writingDrafts[topic.id] = val;
+      if (topic.id === '01_midautumn') state.writingDraft = val;
+      saveState();
+    }
+
+    function selectWritingTopic(topicId, resetReport = false) {
+      const found = WRITING_TOPICS.find(t => t.id === topicId);
+      if (!found) return;
+      state.writingTopicId = found.id;
+      saveState();
+      if (resetReport) {
+        document.getElementById('writing-report')?.classList.add('hidden');
+      }
+      renderWritingView();
+    }
+
+    function renderWritingView() {
+      const topic = getCurrentWritingTopic();
+      const pool = getFilteredWritingTopics();
+      const idxInAll = WRITING_TOPICS.findIndex(t => t.id === topic.id);
+
+      // 更新分類篩選按鈕狀態
+      document.querySelectorAll('[data-action="filter-writing-cat"]').forEach(btn => {
+        btn.classList.toggle('active', (btn.dataset.param || 'all') === writingCatFilter);
+      });
+
+      // 更新下拉選單
+      const sel = document.getElementById('writing-topic-select');
+      if (sel) {
+        sel.innerHTML = pool.map(t => {
+          const num = String(WRITING_TOPICS.findIndex(x => x.id === t.id) + 1).padStart(2, '0');
+          return `<option value="${esc(t.id)}"${t.id === topic.id ? ' selected' : ''}>${num}. ${esc(t.title)}（${esc(t.category)}）</option>`;
+        }).join('');
+      }
+
+      const counter = document.getElementById('writing-topic-counter');
+      if (counter) {
+        counter.textContent = `第 ${idxInAll + 1} / ${WRITING_TOPICS.length} 套`;
+      }
+
+      // 更新圖片預覽與來源標籤
+      const img = document.getElementById('writing-preview');
+      const badge = document.getElementById('writing-img-badge');
+      const clearBtn = document.getElementById('btn-clear-img');
+      if (img) {
+        const targetSrc = writingCustomImg || topic.img;
+        if (img.getAttribute('src') !== targetSrc) {
+          img.src = targetSrc;
+        }
+        img.alt = `${topic.title} 四格看圖插圖`;
+        img.classList.remove('hidden');
+      }
+      if (badge) {
+        badge.textContent = writingCustomImg ? '📷 自訂考卷相片（點擊圖片放大）' : `🎨 AI 繪本四格圖 · ${topic.category}（點擊圖片放大）`;
+      }
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !writingCustomImg);
+      }
+
+      // 更新四格細節錦囊 + 好詞百寶箱
+      const tipsBox = document.getElementById('writing-tips-box');
+      if (tipsBox) {
+        tipsBox.innerHTML = `
+          <div class="row between" style="margin-bottom:6px;">
+            <strong>📝 題目：${esc(topic.title)}（四格細節錦囊）</strong>
+            <button type="button" class="btn btn-ghost btn-sm no-print" data-action="speak-writing-tips">🔊 朗讀提示</button>
+          </div>
+          ${topic.tips.map(t => `• <strong>${esc(t.label)}：</strong>${t.html}`).join('<br>')}
+          <div class="vocab-box no-print">
+            <span class="vocab-label">✨ 好詞百寶箱（點一下插入）：</span>
+            ${topic.vocab.map(w => `<button type="button" class="vocab-chip" data-action="insert-vocab" data-param="${esc(w)}">${esc(w)}</button>`).join('')}
+          </div>
+        `;
+      }
+
+      // 同步該題目的作文草稿
+      const ta = document.getElementById('writing-text');
+      if (ta) {
+        ta.placeholder = `請在這裡輸入${topic.title}的四格看圖作文...（系統會自動按題目保存草稿）`;
+        const saved = getWritingDraftFor(topic.id);
+        if (ta.value !== saved) {
+          ta.value = saved;
+        }
+        updateWritingCount(ta.value);
+      }
+    }
+
     function countRealChars(str) {
       return String(str || '').replace(/\s+/g, '').length;
     }
@@ -3258,6 +3924,7 @@
     }
 
     function runWritingChecker() {
+      const topic = getCurrentWritingTopic();
       const txt = document.getElementById('writing-text').value.trim();
       const rep = document.getElementById('writing-report');
       if (!txt) {
@@ -3275,39 +3942,49 @@
 
       const oralMap = [
         ['朋友仔', '書面語建議改為「好朋友」或「同學」'],
-        ['這個東西', '太籠統口語，請寫出具體物品（例如「熊貓花燈」或「蓮蓉月餅」）'],
-        ['吃這個食物', '花燈只能欣賞不能吃；若是月餅請寫「品嚐月餅」'],
+        ['這個東西', '太籠統口語，請寫出具體物品名稱'],
+        ['吃這個食物', '請寫出具體食物名稱，或用「品嚐」代替'],
         ['好開心', '書面語建議用「十分高興」、「眉開眼笑」或「興高采烈」'],
         ['好似', '書面語建議改為「好像」或「彷彿」'],
         ['咁開心', '書面語建議改為「這麼高興」或「非常快樂」'],
+        ['唔見咗', '書面語建議改為「不見了」或「遺失了」'],
+        ['幫手', '書面語建議改為「幫忙」或「協助」'],
         ['睇花燈', '書面語建議改為「欣賞花燈」或「觀看花燈」'],
-        ['食月餅', '書面語建議改為「吃月餅」或「品嚐月餅」']
+        ['食月餅', '書面語建議改為「吃月餅」或「品嚐月餅」'],
+        ['攞書', '書面語建議改為「拿書」或「取書」'],
+        ['遮', '若指雨具，書面語請用「雨傘」']
       ];
       oralMap.forEach(([bad, tip]) => {
         if (txt.includes(bad)) issues.push(`🗣️ 口語轉書面語：「${bad}」➔ ${tip}。`);
       });
 
-      const typoWatch = ['朗', '菜', '噴', '節', '樂', '球', '餅', '亮', '捨', '忘'];
+      const typoWatch = topic.typoWatch || ['朗', '樂', '謝', '忘'];
       const homophoneTraps = [
         ['天清氣郎', '天清氣朗'], ['天清氣浪', '天清氣朗'],
         ['不同的彩', '不同的菜'], ['中秋即', '中秋節'],
         ['非常快落', '非常快樂'], ['氣求', '氣球'],
         ['月並', '月餅'], ['月量', '月亮'],
         ['依依不舍', '依依不捨'], ['難望', '難忘'],
-        ['香噴噴噴', '香噴噴'], ['人山人每', '人山人海']
+        ['香噴噴噴', '香噴噴'], ['人山人每', '人山人海'],
+        ['拾金不味', '拾金不昧'], ['一塵不染染', '一塵不染'],
+        ['傾盤大雨', '傾盆大雨'], ['全神灌注', '全神貫注']
       ];
       homophoneTraps.forEach(([wrong, right]) => {
         if (txt.includes(wrong)) issues.push(`✍️ 錯別字警報：「${wrong}」應寫作「${right}」。`);
       });
 
-      if (!txt.includes('爺爺') && !txt.includes('奶奶')) {
-        issues.push('👀 看圖細節提示：圖 1 飯桌旁還有「爺爺」和「奶奶」，記得寫進去喔！');
+      if (!writingCustomImg && Array.isArray(topic.detailChecks)) {
+        topic.detailChecks.forEach(dc => {
+          if (!dc.anyOf.some(k => txt.includes(k))) {
+            issues.push(`👀 看圖細節提示：${dc.msg}`);
+          }
+        });
       }
 
       rep.className = `feedback ${issues.length === 0 ? 'fb-ok' : 'fb-err'}`;
       if (issues.length === 0) {
         SFX.correct();
-        rep.innerHTML = `🌟 太棒了！全文實得 ${realLen} 字，未發現口語或常見錯別字！請同時核對易錯字表：${typoWatch.join('、')}。`;
+        rep.innerHTML = `🌟 太棒了！《${esc(topic.shortTitle)}》全文實得 ${realLen} 字，未發現口語或常見錯別字！請同時核對本課易錯字：${typoWatch.join('、')}。`;
       } else {
         rep.innerHTML = `<strong>🔍 作文批改建議（實得 ${realLen} 字）：</strong><br>` + issues.map(i => esc(i)).join('<br>') +
           `<br><span style="font-size:12px;">📌 本課必檢易錯字：${typoWatch.join('、')}</span>`;
@@ -3319,18 +3996,278 @@
       if (!file || !file.type.startsWith('image/')) return;
       const reader = new FileReader();
       reader.onload = e => {
-        const img = document.getElementById('writing-preview');
-        img.src = e.target.result;
-        img.classList.remove('hidden');
-        document.getElementById('btn-clear-img')?.classList.remove('hidden');
-        showToast('🖼️ 四格圖已載入完成！');
+        writingCustomImg = e.target.result;
+        renderWritingView();
+        showToast('🖼️ 自訂四格圖已載入完成！');
       };
       reader.readAsDataURL(file);
+    }
+
+    /* ==================== 10B. 手寫作文影相交卷與 IndexedDB 作品集 ==================== */
+    const HW_DB_NAME = 'p3_hero_writing_photos_v1';
+    const HW_STORE = 'submissions';
+    const HW_STAMPS = {
+      excellent: { label: '🌟 優秀作品', cls: 'stamp-excellent' },
+      good: { label: '👍 寫得很好', cls: 'stamp-good' },
+      keepup: { label: '✏️ 繼續加油', cls: 'stamp-keepup' }
+    };
+
+    let hwSubmissions = [];
+    let activeHwReviewId = null;
+    let hwParentUnlocked = false;
+    let hwDeleteConfirmTimer = null;
+
+    function openHwDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('no-idb'));
+        try {
+          const req = indexedDB.open(HW_DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(HW_STORE)) {
+              db.createObjectStore(HW_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function loadHandwrittenSubmissions() {
+      try {
+        const db = await openHwDB();
+        const items = await new Promise((resolve, reject) => {
+          const tx = db.transaction(HW_STORE, 'readonly');
+          const req = tx.objectStore(HW_STORE).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+        hwSubmissions = items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      } catch (err) {
+        // 沙盒預覽環境無法存取 IndexedDB 時自動退回記憶體暫存
+      }
+      renderHandwrittenGallery();
+    }
+
+    async function hwDbPut(item) {
+      try {
+        const db = await openHwDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(HW_STORE, 'readwrite');
+          tx.objectStore(HW_STORE).put(item);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {}
+    }
+
+    async function hwDbDelete(id) {
+      try {
+        const db = await openHwDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(HW_STORE, 'readwrite');
+          tx.objectStore(HW_STORE).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {}
+    }
+
+    function compressHandwrittenFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('read-failed'));
+        reader.onload = ev => {
+          const img = new Image();
+          img.onerror = () => resolve(ev.target.result);
+          img.onload = () => {
+            const MAX_EDGE = 1400;
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (w > MAX_EDGE || h > MAX_EDGE) {
+              if (w >= h) {
+                h = Math.round(h * (MAX_EDGE / w));
+                w = MAX_EDGE;
+              } else {
+                w = Math.round(w * (MAX_EDGE / h));
+                h = MAX_EDGE;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.78));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function submitHandwrittenPhoto(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('請選擇一張相片（JPG / PNG / HEIC）喔！');
+        return;
+      }
+      showToast('📸 正在儲存手寫作文相片...');
+      try {
+        const dataUrl = await compressHandwrittenFile(file);
+        const topic = getCurrentWritingTopic();
+        const now = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const item = {
+          id: `hw_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          createdAt: Date.now(),
+          dateStr: getTodayStr(),
+          timeStr,
+          topicId: topic.id,
+          topicTitle: writingCustomImg ? '《自訂考卷作文》' : topic.title,
+          photoDataUrl: dataUrl,
+          rotation: 0,
+          stamp: '',
+          parentNote: '',
+          rewarded: false,
+          rewardAmount: 0
+        };
+        hwSubmissions.unshift(item);
+        await hwDbPut(item);
+        renderHandwrittenGallery();
+        SFX.correct();
+        launchConfetti(55);
+        showToast(`🎉 已成功交卷！《${item.topicTitle.replace(/[《》]/g, '')}》已存入我的手寫作文集！`);
+        openHwReviewModal(item.id);
+      } catch (err) {
+        showToast('⚠️ 讀取相片失敗，請再試一次！');
+      }
+    }
+
+    function renderHandwrittenGallery() {
+      const grid = document.getElementById('hw-gallery-grid');
+      const countEl = document.getElementById('hw-gallery-count');
+      if (countEl) countEl.textContent = `已交 ${hwSubmissions.length} 篇`;
+      if (!grid) return;
+
+      if (!hwSubmissions.length) {
+        grid.innerHTML = `<div class="hw-empty">📝 暫時未有手寫作文紀錄。小朋友喺紙上寫完之後，撳上面「<strong>📸 直接影相交作文</strong>」就會永久儲喺呢度！</div>`;
+        return;
+      }
+
+      grid.innerHTML = hwSubmissions.map(sub => {
+        const st = sub.stamp && HW_STAMPS[sub.stamp]
+          ? `<span class="hw-stamp-pill ${HW_STAMPS[sub.stamp].cls}">${HW_STAMPS[sub.stamp].label}</span>`
+          : `<span class="hw-stamp-pill stamp-pending">⏳ 待家長批改</span>`;
+        const rew = sub.rewarded
+          ? `<span class="hw-stamp-pill stamp-reward num">💰 +HK$${Number(sub.rewardAmount || 0).toFixed(2)}</span>`
+          : '';
+        const rot = Number(sub.rotation) || 0;
+        return `
+          <div class="hw-card">
+            <div class="hw-thumb-wrap" data-action="open-hw-review" data-param="${esc(sub.id)}">
+              <img class="hw-thumb" src="${sub.photoDataUrl}" alt="${esc(sub.topicTitle)} 手寫作文" style="transform:rotate(${rot}deg);" loading="lazy" />
+            </div>
+            <div class="hw-card-body">
+              <div class="hw-card-title">${esc(sub.topicTitle)}</div>
+              <div class="hw-card-meta num">📅 ${esc(sub.dateStr)} ${esc(sub.timeStr || '')}</div>
+              <div class="hw-badges">${st}${rew}</div>
+              ${sub.parentNote ? `<div class="hw-note-preview">💬 ${esc(sub.parentNote)}</div>` : ''}
+              <div class="row" style="margin-top:8px;gap:6px;">
+                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-action="open-hw-review" data-param="${esc(sub.id)}">🔍 睇相／批改</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-action="hw-download-photo" data-param="${esc(sub.id)}" title="下載相片">⬇️</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openHwReviewModal(id) {
+      const sub = hwSubmissions.find(x => x.id === id);
+      if (!sub) return;
+      activeHwReviewId = sub.id;
+      renderHwReviewModal(sub);
+      document.getElementById('modal-hw-review')?.classList.remove('hidden');
+    }
+
+    function renderHwReviewModal(sub) {
+      const titleEl = document.getElementById('hw-review-title');
+      const metaEl = document.getElementById('hw-review-meta');
+      const imgEl = document.getElementById('hw-review-img');
+      const summaryEl = document.getElementById('hw-review-summary');
+      const lockBox = document.getElementById('hw-parent-lock');
+      const gradeBox = document.getElementById('hw-parent-grade');
+      const pinHint = document.getElementById('hw-pin-hint');
+      const noteEl = document.getElementById('hw-parent-note');
+      const rewardArea = document.getElementById('hw-reward-area');
+      const delBtn = document.getElementById('btn-hw-delete');
+
+      if (titleEl) titleEl.textContent = `📄 ${sub.topicTitle}（手寫作品）`;
+      if (metaEl) metaEl.textContent = `交卷時間：${sub.dateStr} ${sub.timeStr || ''}`;
+      if (imgEl) {
+        imgEl.src = sub.photoDataUrl;
+        imgEl.classList.remove('zoomed');
+        const rot = Number(sub.rotation) || 0;
+        imgEl.style.transform = rot ? `rotate(${rot}deg)` : '';
+      }
+
+      if (summaryEl) {
+        const stInfo = sub.stamp && HW_STAMPS[sub.stamp];
+        const parts = [];
+        parts.push(stInfo
+          ? `<span class="hw-stamp-pill ${stInfo.cls}">${stInfo.label}</span>`
+          : `<span class="hw-stamp-pill stamp-pending">⏳ 待家長批改</span>`);
+        if (sub.rewarded) {
+          parts.push(`<span class="hw-stamp-pill stamp-reward num">💰 家長已獎 HK$${Number(sub.rewardAmount || 0).toFixed(2)}</span>`);
+        }
+        summaryEl.innerHTML = `<div class="hw-badges">${parts.join('')}</div>` +
+          (sub.parentNote ? `<div style="margin-top:6px;font-size:14px;color:var(--ink);"><strong>💬 家長評語：</strong>${esc(sub.parentNote)}</div>` : '');
+      }
+
+      if (pinHint) {
+        pinHint.textContent = state.parentPin === DEFAULT_PIN ? '（預設家長密碼：0000，可於「家長管理」更改）' : '';
+      }
+      if (lockBox && gradeBox) {
+        lockBox.classList.toggle('hidden', hwParentUnlocked);
+        gradeBox.classList.toggle('hidden', !hwParentUnlocked);
+      }
+
+      if (hwParentUnlocked) {
+        document.querySelectorAll('[data-action="hw-set-stamp"]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.param === sub.stamp);
+        });
+        if (noteEl) noteEl.value = sub.parentNote || '';
+        if (rewardArea) {
+          if (sub.rewarded) {
+            rewardArea.innerHTML = `<div class="tag ok num">✅ 已就本篇作文發放獎金 HK$${Number(sub.rewardAmount || 0).toFixed(2)}</div>`;
+          } else {
+            rewardArea.innerHTML = `
+              <span style="font-size:13px;font-weight:800;color:#78350f;">💰 確認交卷發放零用錢獎金（每篇限獎一次）：</span>
+              <div class="row" style="margin-top:6px;gap:6px;">
+                <button type="button" class="btn btn-primary btn-sm" data-action="hw-award-bonus" data-param="0.50">+HK$0.50</button>
+                <button type="button" class="btn btn-primary btn-sm" data-action="hw-award-bonus" data-param="1.00">+HK$1.00</button>
+                <button type="button" class="btn btn-primary btn-sm" data-action="hw-award-bonus" data-param="2.00">+HK$2.00</button>
+              </div>
+            `;
+          }
+        }
+        if (delBtn) {
+          delBtn.dataset.armed = '';
+          delBtn.textContent = '🗑️ 刪除此篇紀錄';
+          delBtn.className = 'btn btn-ghost btn-sm';
+        }
+      }
     }
 
     function closeAllModals() {
       document.getElementById('modal-backup')?.classList.add('hidden');
       document.getElementById('modal-parent')?.classList.add('hidden');
+      document.getElementById('modal-hw-review')?.classList.add('hidden');
     }
 
     /* ==================== 11. 切換主分頁與事件委派 ==================== */
@@ -3348,6 +4285,7 @@
       if (tab === 'reading') renderReadingView();
       if (tab === 'calendar') renderCalendarView();
       if (tab === 'wardrobe') renderWardrobeView();
+      if (tab === 'writing') renderWritingView();
       if (tab === 'mistakes') renderMistakesView();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -3874,20 +4812,225 @@
           break;
         }
 
+        case 'random-writing-topic': {
+          const pool = getFilteredWritingTopics();
+          const candidates = pool.length > 1 ? pool.filter(t => t.id !== getCurrentWritingTopic().id) : pool;
+          const pick = candidates[Math.floor(Math.random() * candidates.length)] || WRITING_TOPICS[0];
+          writingCustomImg = null;
+          selectWritingTopic(pick.id, true);
+          SFX.tap();
+          showToast(`🎲 已隨機出圖：${pick.title}`);
+          break;
+        }
+
+        case 'prev-writing-topic':
+        case 'next-writing-topic': {
+          const pool = getFilteredWritingTopics();
+          if (!pool.length) break;
+          const curId = getCurrentWritingTopic().id;
+          let idx = pool.findIndex(t => t.id === curId);
+          if (idx < 0) idx = 0;
+          idx = action === 'next-writing-topic'
+            ? (idx + 1) % pool.length
+            : (idx - 1 + pool.length) % pool.length;
+          writingCustomImg = null;
+          selectWritingTopic(pool[idx].id, true);
+          SFX.tap();
+          break;
+        }
+
+        case 'filter-writing-cat': {
+          writingCatFilter = param || 'all';
+          const pool = getFilteredWritingTopics();
+          if (pool.length && !pool.some(t => t.id === getCurrentWritingTopic().id)) {
+            writingCustomImg = null;
+            selectWritingTopic(pool[0].id, true);
+          } else {
+            renderWritingView();
+          }
+          break;
+        }
+
+        case 'insert-vocab': {
+          const word = param;
+          const ta = document.getElementById('writing-text');
+          if (!ta || !word) break;
+          const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+          const end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : ta.value.length;
+          ta.value = ta.value.slice(0, start) + word + ta.value.slice(end);
+          const pos = start + word.length;
+          ta.focus();
+          try { ta.setSelectionRange(pos, pos); } catch (err) {}
+          saveCurrentWritingDraft(ta.value);
+          updateWritingCount(ta.value);
+          SFX.tap();
+          showToast(`✨ 已插入好詞「${word}」`);
+          break;
+        }
+
+        case 'speak-writing-tips': {
+          const topic = getCurrentWritingTopic();
+          const spoken = `${topic.title}。${topic.tips.map(t => `${t.label}，${t.plain}`).join('。')}`;
+          speakHK(spoken, 'zh-HK');
+          break;
+        }
+
+        case 'toggle-writing-zoom': {
+          const img = document.getElementById('writing-preview');
+          if (img) img.classList.toggle('zoomed');
+          break;
+        }
+
+        case 'hw-take-photo':
+          document.getElementById('hw-camera-input')?.click();
+          break;
+
+        case 'hw-pick-album':
+          document.getElementById('hw-album-input')?.click();
+          break;
+
+        case 'open-hw-review':
+          openHwReviewModal(param);
+          break;
+
+        case 'hw-rotate-photo': {
+          const sub = hwSubmissions.find(x => x.id === activeHwReviewId);
+          if (!sub) break;
+          sub.rotation = ((Number(sub.rotation) || 0) + 90) % 360;
+          hwDbPut(sub);
+          renderHwReviewModal(sub);
+          renderHandwrittenGallery();
+          break;
+        }
+
+        case 'hw-toggle-zoom': {
+          const img = document.getElementById('hw-review-img');
+          if (img) img.classList.toggle('zoomed');
+          break;
+        }
+
+        case 'hw-unlock-parent': {
+          const pinInput = document.getElementById('hw-pin-input');
+          const errEl = document.getElementById('hw-pin-error');
+          const entered = (pinInput?.value || '').trim();
+          if (entered === state.parentPin) {
+            hwParentUnlocked = true;
+            if (pinInput) pinInput.value = '';
+            errEl?.classList.add('hidden');
+            const sub = hwSubmissions.find(x => x.id === activeHwReviewId);
+            if (sub) renderHwReviewModal(sub);
+            showToast('🔓 家長批改模式已解鎖');
+          } else {
+            errEl?.classList.remove('hidden');
+            SFX.wrong();
+          }
+          break;
+        }
+
+        case 'hw-set-stamp': {
+          if (!hwParentUnlocked) break;
+          const sub = hwSubmissions.find(x => x.id === activeHwReviewId);
+          if (!sub) break;
+          sub.stamp = sub.stamp === param ? '' : param;
+          hwDbPut(sub);
+          renderHwReviewModal(sub);
+          renderHandwrittenGallery();
+          SFX.tap();
+          showToast(sub.stamp ? `⭐ 已蓋上印章：${HW_STAMPS[sub.stamp]?.label || ''}` : '已取消印章');
+          break;
+        }
+
+        case 'hw-save-review': {
+          if (!hwParentUnlocked) break;
+          const sub = hwSubmissions.find(x => x.id === activeHwReviewId);
+          if (!sub) break;
+          const noteEl = document.getElementById('hw-parent-note');
+          sub.parentNote = (noteEl?.value || '').trim();
+          hwDbPut(sub);
+          renderHwReviewModal(sub);
+          renderHandwrittenGallery();
+          SFX.correct();
+          showToast('💾 家長評語已儲存！');
+          break;
+        }
+
+        case 'hw-award-bonus': {
+          if (!hwParentUnlocked) break;
+          const sub = hwSubmissions.find(x => x.id === activeHwReviewId);
+          if (!sub) break;
+          if (sub.rewarded) {
+            showToast('這篇手寫作文已經發放過獎金囉！');
+            break;
+          }
+          const amt = Number(param) || 1.00;
+          sub.rewarded = true;
+          sub.rewardAmount = amt;
+          if (!sub.stamp) sub.stamp = 'good';
+          const noteEl = document.getElementById('hw-parent-note');
+          if (noteEl) sub.parentNote = noteEl.value.trim();
+          hwDbPut(sub);
+          state.vaultHKD = Number((state.vaultHKD + amt).toFixed(2));
+          saveState();
+          updateHeader();
+          renderHwReviewModal(sub);
+          renderHandwrittenGallery();
+          SFX.fanfare();
+          launchConfetti(60);
+          showToast(`🎉 已發放手寫作文獎金 +HK$${amt.toFixed(2)}！`);
+          break;
+        }
+
+        case 'hw-download-photo': {
+          const id = param || activeHwReviewId;
+          const sub = hwSubmissions.find(x => x.id === id);
+          if (!sub) break;
+          const a = document.createElement('a');
+          a.href = sub.photoDataUrl;
+          const cleanName = (sub.topicTitle || '手寫作文').replace(/[《》\s/\\:*?"<>|]/g, '');
+          a.download = `${sub.dateStr}_${cleanName}.jpg`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast('⬇️ 正在下載手寫作文相片...');
+          break;
+        }
+
+        case 'hw-delete-submission': {
+          if (!hwParentUnlocked) break;
+          const btn = document.getElementById('btn-hw-delete');
+          if (!btn) break;
+          if (btn.dataset.armed === '1') {
+            clearTimeout(hwDeleteConfirmTimer);
+            btn.dataset.armed = '';
+            const delId = activeHwReviewId;
+            hwSubmissions = hwSubmissions.filter(x => x.id !== delId);
+            hwDbDelete(delId);
+            closeAllModals();
+            renderHandwrittenGallery();
+            showToast('🗑️ 已刪除該篇手寫作文紀錄');
+          } else {
+            btn.dataset.armed = '1';
+            btn.textContent = '⚠️ 再按一次確認刪除';
+            btn.className = 'btn btn-danger btn-sm';
+            hwDeleteConfirmTimer = setTimeout(() => {
+              btn.dataset.armed = '';
+              btn.textContent = '🗑️ 刪除此篇紀錄';
+              btn.className = 'btn btn-ghost btn-sm';
+            }, 3500);
+          }
+          break;
+        }
+
         case 'trigger-upload':
           document.getElementById('writing-file').click();
           break;
 
         case 'clear-writing-img': {
-          const img = document.getElementById('writing-preview');
-          if (img) {
-            img.src = '';
-            img.classList.add('hidden');
-          }
-          document.getElementById('btn-clear-img')?.classList.add('hidden');
+          writingCustomImg = null;
           const fi = document.getElementById('writing-file');
           if (fi) fi.value = '';
-          showToast('🗑️ 已移除四格圖預覽');
+          renderWritingView();
+          showToast('🖼️ 已恢復內置四格插圖');
           break;
         }
 
@@ -3901,12 +5044,12 @@
           break;
 
         case 'insert-sample': {
+          const topic = getCurrentWritingTopic();
           const ta = document.getElementById('writing-text');
-          ta.value = '中秋節晚上，天清氣朗，皎潔的月亮掛在夜空中。我和爺爺、奶奶、爸爸、媽媽一家五口在飯廳吃了一頓香噴噴的團年飯。飯後，我們一起去公園賞花燈，那裏人山人海，十分熱鬧。';
-          state.writingDraft = ta.value;
-          saveState();
+          ta.value = topic.sampleOpening;
+          saveCurrentWritingDraft(ta.value);
           updateWritingCount(ta.value);
-          showToast('✨ 已填入高分開頭示範，繼續寫下去吧！');
+          showToast(`✨ 已填入《${topic.shortTitle}》高分開頭示範，繼續寫下去吧！`);
           break;
         }
 
@@ -3919,11 +5062,10 @@
             btn.className = 'btn btn-ghost btn-sm';
             const ta = document.getElementById('writing-text');
             ta.value = '';
-            state.writingDraft = '';
-            saveState();
+            saveCurrentWritingDraft('');
             updateWritingCount('');
             document.getElementById('writing-report')?.classList.add('hidden');
-            showToast('🧹 已清空作文草稿');
+            showToast('🧹 已清空本題作文草稿');
           } else {
             btn.dataset.armed = '1';
             btn.textContent = '⚠️ 再按一次確認清空';
@@ -4202,6 +5344,9 @@
     document.addEventListener('change', e => {
       if (e.target.id === 'writing-file') {
         loadWritingImage(e.target.files?.[0]);
+      } else if (e.target.id === 'hw-camera-input' || e.target.id === 'hw-album-input') {
+        submitHandwrittenPhoto(e.target.files?.[0]);
+        e.target.value = '';
       } else if (e.target.id === 'import-file') {
         const f = e.target.files?.[0];
         if (!f) return;
@@ -4218,10 +5363,6 @@
     document.addEventListener('DOMContentLoaded', () => {
       const wText = document.getElementById('writing-text');
       if (wText) {
-        if (state.writingDraft) {
-          wText.value = state.writingDraft;
-          updateWritingCount(wText.value);
-        }
         let saveTimer = null;
         wText.addEventListener('input', () => {
           updateWritingCount(wText.value);
@@ -4229,12 +5370,21 @@
           if (status) status.textContent = '✏️ 儲存中...';
           clearTimeout(saveTimer);
           saveTimer = setTimeout(() => {
-            state.writingDraft = wText.value;
-            saveState();
+            saveCurrentWritingDraft(wText.value);
             if (status) status.textContent = '💾 已自動存檔';
           }, 350);
         });
       }
+
+      const wSelect = document.getElementById('writing-topic-select');
+      if (wSelect) {
+        wSelect.addEventListener('change', () => {
+          selectWritingTopic(wSelect.value);
+        });
+      }
+
+      renderWritingView();
+      loadHandwrittenSubmissions();
 
       const drop = document.getElementById('writing-drop');
       if (drop) {
@@ -4259,7 +5409,7 @@
             }
           }
         }
-        if (e.target && e.target.matches('input[type="text"], textarea') && e.target.id !== 'backup-code') {
+        if (e.target && e.target.matches('input[type="text"], textarea') && e.target.id !== 'backup-code' && e.target.id !== 'hw-parent-note') {
           e.preventDefault();
           showToast('🚫 答題與寫作區已封鎖貼上文字，請自己親手輸入喔！');
         }
@@ -4267,14 +5417,14 @@
 
       ['copy', 'cut'].forEach(evtName => {
         document.addEventListener(evtName, e => {
-          if (e.target && e.target.id === 'backup-code') return;
+          if (e.target && (e.target.id === 'backup-code' || e.target.id === 'hw-parent-note')) return;
           e.preventDefault();
           showToast('🚫 為防止直接複製短文答案，系統已封鎖複製／剪下功能！');
         });
       });
 
       document.addEventListener('drop', e => {
-        if (e.target && e.target.matches('input[type="text"], textarea') && e.target.id !== 'backup-code') {
+        if (e.target && e.target.matches('input[type="text"], textarea') && e.target.id !== 'backup-code' && e.target.id !== 'hw-parent-note') {
           e.preventDefault();
           showToast('🚫 請自己親手輸入答案，不可拖曳文字貼上！');
         }
