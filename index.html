@@ -897,7 +897,6 @@
           <span class="vault-pill num" id="vault-pill" title="已累積的零用錢金庫">💰 零用錢：HK$<span id="hdr-vault">0.00</span></span>
           <button type="button" class="btn-top" id="btn-sfx-toggle" data-action="toggle-sfx" title="切換答題音效">🔔 音效開</button>
           <button type="button" class="btn-top" id="btn-speak-test" data-action="speak-test">🔊 粵語女聲</button>
-          <button type="button" class="btn-top" data-action="open-ipad-guide">📱 iPad 桌面安裝</button>
           <button type="button" class="btn-top" data-action="open-backup">💾 進度保險箱</button>
           <button type="button" class="btn-top" data-action="open-parent">⚙️ 家長管理</button>
         </div>
@@ -1134,32 +1133,6 @@
           </div>
           <div id="parent-log-list"></div>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- iPad 桌面安裝教學 Modal -->
-  <div id="modal-ipad" class="modal-bg hidden" data-modal-bg="ipad">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-ipad-title">
-      <div class="row between" style="margin-bottom:10px;">
-        <h3 id="modal-ipad-title" style="margin:0;">📱 點樣喺 iPad 裝成全螢幕 App？</h3>
-        <button type="button" class="btn btn-ghost btn-sm" data-action="close-modal">✕ 關閉</button>
-      </div>
-      <div class="card hero-banner" style="margin-bottom:12px;">
-        <strong style="color:#92400e;display:block;margin-bottom:6px;">✨ 3 步變成 iPad 主畫面 App（免 App Store、免收費）</strong>
-        <ol style="margin:0;padding-left:20px;line-height:1.9;font-size:15px;">
-          <li>用 iPad 嘅 <strong>Safari 瀏覽器</strong>打開本網頁網址（建議將 <code>ipad-pwa</code> 資料夾拖放至免費嘅 Netlify Drop / Cloudflare Pages / GitHub Pages 產生網址）。</li>
-          <li>撳右上角 <strong>「分享 ⬆️」</strong>圖示，向下滑揀 <strong>「加入主畫面（Add to Home Screen）」</strong>。</li>
-          <li>確認名稱「<strong>勇者學習樂園</strong>」並按 <strong>「加入」</strong>，桌面即刻會出現城堡 App 圖示！之後全螢幕打開、離線都可以玩！</li>
-        </ol>
-      </div>
-      <div style="background:#f0f9ff;border:2px solid #bae6fd;border-radius:14px;padding:12px 14px;font-size:13.5px;color:#0369a1;">
-        <strong>💡 iPad 家長小貼士：</strong>
-        <ul style="margin:6px 0 0;padding-left:18px;line-height:1.7;">
-          <li>請勿直接喺 iPad「檔案（Files）」App 預覽 HTML，否則 iPadOS 沙盒會阻擋儲存進度；用 <strong>Safari 網址打開</strong>就會永久保存零用錢、星星造型同錯題。</li>
-          <li>數學科已經內置 <strong>✏️ 數學草稿白板（支援 Apple Pencil / 手指直式計算）</strong>同<strong>快點數字鍵盤</strong>，唔使彈出大鍵盤遮住題目！</li>
-          <li>如果粵語朗讀冇聲，請檢查 iPad 側面有冇開靜音，並到「設定 ➔ 輔助使用 ➔ 朗讀內容 ➔ 聲音 ➔ 中文（香港）」下載廣東話女聲（Sin-Ji / Tracy）。</li>
-        </ul>
       </div>
     </div>
   </div>
@@ -3358,7 +3331,6 @@
     function closeAllModals() {
       document.getElementById('modal-backup')?.classList.add('hidden');
       document.getElementById('modal-parent')?.classList.add('hidden');
-      document.getElementById('modal-ipad')?.classList.add('hidden');
     }
 
     /* ==================== 11. 切換主分頁與事件委派 ==================== */
@@ -3399,10 +3371,6 @@
       switch (action) {
         case 'nav':
           switchNav(param);
-          break;
-
-        case 'open-ipad-guide':
-          document.getElementById('modal-ipad')?.classList.remove('hidden');
           break;
 
         case 'toggle-scratchpad': {
