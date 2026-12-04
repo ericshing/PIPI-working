@@ -934,6 +934,28 @@
       box-shadow: 0 2px 0 #f59e0b;
     }
 
+    .ai-status-bar {
+      margin-bottom: 10px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      border: 1.5px solid #c7d2fe;
+      background: #eef2ff;
+      color: #3730a3;
+    }
+    .ai-status-bar.generating {
+      border-color: #fcd34d;
+      background: #fffbeb;
+      color: #92400e;
+    }
+    .ai-status-bar.active {
+      border-color: #86efac;
+      background: #f0fdf4;
+      color: #166534;
+    }
+
     /* ===== Modals & Toast ===== */
     .modal-bg {
       position: fixed;
@@ -1169,6 +1191,7 @@
   </header>
 
   <main class="wrap">
+    <div id="ai-status-bar" class="ai-status-bar hidden no-print"></div>
     <div class="card hero-banner no-print" style="padding:12px 16px;">
       <div class="row between">
         <strong style="font-size:13.5px;color:#78350f;">🏆 每日滿貫獎勵 HK$2.00（完成該科並清零該科錯題即自動入帳 HK$0.50，點擊任務快速前往）</strong>
@@ -1368,6 +1391,29 @@
       </div>
 
       <div id="parent-panel" class="hidden">
+        <div class="card" style="background:linear-gradient(135deg,#eef2ff 0%,#f5f3ff 100%);border-color:#c7d2fe;">
+          <div class="row between" style="margin-bottom:8px;gap:8px;">
+            <div>
+              <strong>🤖 Gemini AI 每日全新出題（365日永不重複）</strong>
+              <div style="font-size:12px;color:var(--muted);">貼入免費 Gemini API Key 後，每日自動生成全新中英文與閱讀室題目；無 Key 或離線時會自動使用擴大版不重複輪詢題庫。</div>
+            </div>
+            <span class="tag" id="parent-ai-status">📚 離線不重複題庫模式</span>
+          </div>
+          <div id="parent-ai-key-mask" style="font-size:12px;font-weight:700;color:#4338ca;margin-bottom:8px;"></div>
+          <div class="row" style="gap:6px;margin-bottom:8px;">
+            <input type="password" id="parent-gemini-key" class="inp" style="flex:1;min-width:190px;padding:7px 10px;font-size:13px;" placeholder="貼上 Gemini API Key（AIza...）" autocomplete="off" />
+            <button type="button" class="btn btn-primary btn-sm" data-action="save-gemini-key">💾 儲存 Key</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="test-gemini-key">🧪 測試連線</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="clear-gemini-key">🗑️ 清除</button>
+          </div>
+          <div class="row between" style="gap:8px;">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-ai-toggle" data-action="toggle-ai-enabled">🟢 每日自動 AI 出題：開</button>
+            <button type="button" class="btn btn-cn btn-sm" id="btn-ai-gen-now" data-action="ai-gen-now">✨ 立即為今日生成全新 AI 題目</button>
+          </div>
+          <div id="parent-ai-test-msg" class="feedback hidden" style="margin-top:8px;"></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">🔒 Key 只存於本機瀏覽器，不會上傳 GitHub 或隨進度保險箱匯出；日後網頁更新無需重新輸入。</div>
+        </div>
+
         <div class="card" style="background:#f8fafc;border-color:#cbd5e1;">
           <div class="row between">
             <div>
@@ -1790,6 +1836,417 @@
       );
     }
 
+    function hashStr(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function getDateSerial(dateStr) {
+      const [y, m, d] = String(dateStr || '2026-01-01').split('-').map(Number);
+      return Math.floor(Date.UTC(y || 2026, (m || 1) - 1, d || 1) / 86400000);
+    }
+
+    function shuffleArrayDeterministic(arr, seed) {
+      const rng = createRng(seed);
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // 不重複輪詢抽題：保證任意連續一輪日子內（即使跨月／跨輪）絕對不會重複任何一題
+    function pickCycleItems(arr, count, dateStr, salt) {
+      if (!arr.length) return [];
+      const n = Math.min(count, arr.length);
+      const slotsPerCycle = Math.max(1, Math.floor(arr.length / n));
+      const step = Math.abs(getDateSerial(dateStr)) + (Number(state.aiSeedOffset) || 0);
+      const slot = step % slotsPerCycle;
+      const shuffled = shuffleArrayDeterministic(arr, hashStr(`deck_v2_${salt}`));
+      const picked = shuffled.slice(slot * n, slot * n + n);
+      const optBaseSeed = hashDateSeed(dateStr, salt);
+      return picked.map((item, idx) => shuffleMcQuestion(item, optBaseSeed + idx * 131 + 17));
+    }
+
+    // 單篇短文／故事不重複輪詢：任意連續一輪日子內絕不重複
+    function pickCycleSingle(arr, dateStr, salt, customStep = null) {
+      if (!arr.length) return null;
+      const baseStep = customStep !== null ? Math.abs(customStep) : Math.abs(getDateSerial(dateStr));
+      const step = baseStep + (Number(state.aiSeedOffset) || 0);
+      const slot = step % arr.length;
+      const shuffled = shuffleArrayDeterministic(arr, hashStr(`single_v2_${salt}`));
+      return shuffled[slot];
+    }
+
+    /* ==================== 1B. Gemini AI 每日全新出題引擎（365日永不重複） ==================== */
+    const GEMINI_KEY_STORAGE = 'p3_hero_gemini_api_key_v1';
+    const GEMINI_CFG_STORAGE = 'p3_hero_ai_config_v1';
+    const GEMINI_CACHE_STORAGE = 'p3_hero_ai_daily_cache_v1';
+    const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    let aiGeneratingDate = null;
+
+    function getGeminiKey() {
+      try { return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim(); } catch (e) { return ''; }
+    }
+    function setGeminiKey(key) {
+      try { localStorage.setItem(GEMINI_KEY_STORAGE, String(key || '').trim()); } catch (e) {}
+    }
+    function clearGeminiKey() {
+      try { localStorage.removeItem(GEMINI_KEY_STORAGE); } catch (e) {}
+    }
+    function getAiConfig() {
+      try {
+        const raw = localStorage.getItem(GEMINI_CFG_STORAGE);
+        if (!raw) return { enabled: true };
+        const parsed = JSON.parse(raw);
+        return { enabled: parsed.enabled !== false };
+      } catch (e) {
+        return { enabled: true };
+      }
+    }
+    function setAiConfig(cfg) {
+      try { localStorage.setItem(GEMINI_CFG_STORAGE, JSON.stringify({ enabled: cfg.enabled !== false })); } catch (e) {}
+    }
+    function getAiCacheMap() {
+      try {
+        const raw = localStorage.getItem(GEMINI_CACHE_STORAGE);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+    function saveAiPack(dateStr, pack) {
+      try {
+        const map = getAiCacheMap();
+        map[dateStr] = pack;
+        const keys = Object.keys(map).sort();
+        while (keys.length > 14) {
+          delete map[keys.shift()];
+        }
+        localStorage.setItem(GEMINI_CACHE_STORAGE, JSON.stringify(map));
+      } catch (e) {}
+    }
+    function getActiveAiPack(dateStr) {
+      if (!getGeminiKey() || !getAiConfig().enabled) return null;
+      const map = getAiCacheMap();
+      const pack = map[dateStr];
+      if (!pack || typeof pack !== 'object') return null;
+      return pack;
+    }
+
+    function updateAiStatusBanner() {
+      const bar = document.getElementById('ai-status-bar');
+      if (!bar) return;
+      const key = getGeminiKey();
+      const cfg = getAiConfig();
+      if (aiGeneratingDate === activeDate) {
+        bar.className = 'ai-status-bar generating no-print';
+        bar.textContent = `✨ Gemini AI 正在為 ${activeDate} 生成全新不重複小三題目...（完成前可先照常練習）`;
+        bar.classList.remove('hidden');
+        return;
+      }
+      if (key && cfg.enabled && getActiveAiPack(activeDate)) {
+        bar.className = 'ai-status-bar active no-print';
+        bar.textContent = `🤖 今日（${activeDate}）中英文與閱讀室已由 Gemini AI 全新生成 · 數學採用 365 日自動公式題庫`;
+        bar.classList.remove('hidden');
+        return;
+      }
+      bar.classList.add('hidden');
+    }
+
+    function renderParentAiPanel() {
+      const key = getGeminiKey();
+      const cfg = getAiConfig();
+      const statusEl = document.getElementById('parent-ai-status');
+      const toggleBtn = document.getElementById('btn-ai-toggle');
+      const genBtn = document.getElementById('btn-ai-gen-now');
+      const keyMaskEl = document.getElementById('parent-ai-key-mask');
+      const hasToday = Boolean(getActiveAiPack(activeDate));
+
+      if (keyMaskEl) {
+        keyMaskEl.textContent = key
+          ? `已儲存本機 Key：${key.slice(0, 6)}••••${key.slice(-4)}（日後更新網頁無需重入）`
+          : '尚未儲存 Gemini API Key（目前使用擴大版離線不重複輪詢題庫）';
+      }
+      if (statusEl) {
+        if (!key) {
+          statusEl.className = 'tag';
+          statusEl.textContent = '📚 離線不重複題庫模式';
+        } else if (!cfg.enabled) {
+          statusEl.className = 'tag warn';
+          statusEl.textContent = '⏸️ AI 出題已暫停';
+        } else if (aiGeneratingDate === activeDate) {
+          statusEl.className = 'tag warn';
+          statusEl.textContent = '⏳ 正在生成今日 AI 題目...';
+        } else if (hasToday) {
+          statusEl.className = 'tag ok';
+          statusEl.textContent = `🤖 已啟用（${activeDate} 已生成）`;
+        } else {
+          statusEl.className = 'tag ok';
+          statusEl.textContent = '🤖 已啟用（待生成）';
+        }
+      }
+      if (toggleBtn) {
+        toggleBtn.textContent = cfg.enabled ? '🟢 每日自動 AI 出題：開' : '⚪ 每日自動 AI 出題：關';
+      }
+      if (genBtn) {
+        genBtn.disabled = !key || aiGeneratingDate === activeDate;
+      }
+    }
+
+    async function callGeminiJson(prompt, apiKey) {
+      let lastErr = null;
+      for (const model of GEMINI_MODELS) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        try {
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0.9,
+                responseMimeType: 'application/json'
+              }
+            })
+          });
+          if (!resp.ok) {
+            const errTxt = await resp.text().catch(() => '');
+            lastErr = new Error(`HTTP ${resp.status}: ${errTxt.slice(0, 140)}`);
+            if (resp.status === 404) continue;
+            throw lastErr;
+          }
+          const data = await resp.json();
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = txt.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+          return JSON.parse(cleaned);
+        } catch (err) {
+          lastErr = err;
+          if (String(err.message || '').includes('HTTP 404')) continue;
+          throw err;
+        }
+      }
+      throw lastErr || new Error('Gemini API 呼叫失敗');
+    }
+
+    function isValidMcItem(item) {
+      return item && typeof item.q === 'string' && item.q.trim().length > 2 &&
+        Array.isArray(item.opts) && item.opts.length === 4 &&
+        item.opts.every(o => typeof o === 'string' && o.trim().length > 0) &&
+        Number.isInteger(item.ans) && item.ans >= 0 && item.ans <= 3 &&
+        typeof item.explain === 'string' && item.explain.trim().length > 0;
+    }
+
+    function validateAiPack(raw, isEnglishDay) {
+      if (!raw || typeof raw !== 'object') return null;
+      const out = { generatedAt: Date.now() };
+
+      // 1. 驗證每日閱讀室故事
+      if (raw.story && typeof raw.story.title === 'string' && typeof raw.story.text === 'string' &&
+          Array.isArray(raw.story.questions) && raw.story.questions.length >= 3 &&
+          raw.story.questions.slice(0, 3).every(isValidMcItem)) {
+        out.story = {
+          lang: isEnglishDay ? 'en-GB' : 'zh-HK',
+          isEnglishDay,
+          title: raw.story.title.trim(),
+          text: raw.story.text.trim(),
+          questions: raw.story.questions.slice(0, 3)
+        };
+      }
+
+      // 2. 驗證中文科
+      if (Array.isArray(raw.cnRadicals) && raw.cnRadicals.length >= 5 && raw.cnRadicals.slice(0, 5).every(isValidMcItem)) {
+        out.cnRadicals = raw.cnRadicals.slice(0, 5);
+      }
+      if (Array.isArray(raw.cnIdioms) && raw.cnIdioms.length >= 5 && raw.cnIdioms.slice(0, 5).every(isValidMcItem)) {
+        out.cnIdioms = raw.cnIdioms.slice(0, 5);
+      }
+      if (Array.isArray(raw.cnVocab) && raw.cnVocab.length >= 5 && raw.cnVocab.slice(0, 5).every(isValidMcItem)) {
+        out.cnVocab = raw.cnVocab.slice(0, 5).map(v => ({
+          q: v.q.startsWith('【詞語選填】') ? v.q : `【詞語選填】${v.q}`,
+          opts: v.opts,
+          ans: v.ans,
+          explain: v.explain
+        }));
+      }
+      if (raw.cnRead && typeof raw.cnRead.passage === 'string' && Array.isArray(raw.cnRead.questions) && raw.cnRead.questions.length >= 3) {
+        const cnReadQs = raw.cnRead.questions.slice(0, 3).filter(q => {
+          if (q && q.type === 'text') {
+            return typeof q.q === 'string' && typeof q.ans === 'string' && q.ans.trim().length > 0 && typeof q.explain === 'string';
+          }
+          return isValidMcItem(q);
+        }).map(q => ({ ...q, passage: raw.cnRead.passage.trim() }));
+        if (cnReadQs.length === 3) out.cnRead = cnReadQs;
+      }
+
+      // 3. 驗證英文科
+      if (Array.isArray(raw.enGrammar) && raw.enGrammar.length >= 5 && raw.enGrammar.slice(0, 5).every(isValidMcItem)) {
+        out.enGrammar = raw.enGrammar.slice(0, 5);
+      }
+      if (raw.enRead && typeof raw.enRead.passage === 'string' && Array.isArray(raw.enRead.questions) && raw.enRead.questions.length >= 5 &&
+          raw.enRead.questions.slice(0, 5).every(isValidMcItem)) {
+        out.enRead = raw.enRead.questions.slice(0, 5).map(q => ({ ...q, passage: raw.enRead.passage.trim() }));
+      }
+      if (Array.isArray(raw.enSpell) && raw.enSpell.length >= 3) {
+        const validSp = raw.enSpell.slice(0, 3).filter(s =>
+          s && typeof s.word === 'string' && /^[a-zA-Z ]{2,24}$/.test(s.word.trim()) && typeof s.zh === 'string' && s.zh.trim().length > 0
+        ).map(s => ({
+          emoji: typeof s.emoji === 'string' && s.emoji.trim() ? s.emoji.trim() : '🔤',
+          word: s.word.trim().toLowerCase(),
+          zh: s.zh.trim()
+        }));
+        if (validSp.length === 3) out.enSpell = validSp;
+      }
+      if (raw.enLong && typeof raw.enLong.passage === 'string' && Array.isArray(raw.enLong.questions) && raw.enLong.questions.length >= 3) {
+        const validL = raw.enLong.questions.slice(0, 3).filter(q =>
+          q && typeof q.q === 'string' && typeof q.sample === 'string' && typeof q.explain === 'string' &&
+          q.rules && Array.isArray(q.rules.must) && q.rules.must.length > 0
+        ).map(q => ({
+          passage: raw.enLong.passage.trim(),
+          q: q.q.trim(),
+          type: 'en-long',
+          sample: q.sample.trim(),
+          rules: {
+            must: q.rules.must.map(x => String(x).toLowerCase()),
+            forbid: Array.isArray(q.rules.forbid) ? q.rules.forbid.map(x => String(x).toLowerCase()) : [],
+            properNouns: Array.isArray(q.rules.properNouns) ? q.rules.properNouns : []
+          },
+          explain: q.explain.trim()
+        }));
+        if (validL.length === 3) out.enLong = validL;
+      }
+
+      if (!out.story && !out.cnRadicals && !out.enGrammar) return null;
+      return out;
+    }
+
+    async function testGeminiConnection(apiKey) {
+      const msgEl = document.getElementById('parent-ai-test-msg');
+      if (msgEl) {
+        msgEl.className = 'feedback fb-ok';
+        msgEl.textContent = '⏳ 正在測試 Gemini API 連線...';
+        msgEl.classList.remove('hidden');
+      }
+      try {
+        const res = await callGeminiJson('Return JSON exactly: {"ok": true, "msg": "ready"}', apiKey);
+        if (res && res.ok) {
+          SFX.correct();
+          if (msgEl) {
+            msgEl.className = 'feedback fb-ok';
+            msgEl.textContent = '✅ 連線成功！Gemini API 運作正常，可以每日自動生成全新小三題目。';
+          }
+        } else {
+          throw new Error('回傳格式異常');
+        }
+      } catch (err) {
+        SFX.wrong();
+        if (msgEl) {
+          msgEl.className = 'feedback fb-err';
+          msgEl.textContent = `❌ 連線失敗：${err.message || '請檢查 API Key 或網絡連線'}`;
+        }
+      }
+    }
+
+    async function generateAiPackForDate(dateStr, { force = false, silent = false } = {}) {
+      const apiKey = getGeminiKey();
+      if (!apiKey) return;
+      if (!force && getActiveAiPack(dateStr)) return;
+      if (aiGeneratingDate === dateStr) return;
+
+      const daySerial = getDateSerial(dateStr);
+      const isEnglishDay = Math.abs(daySerial) % 2 === 0;
+      aiGeneratingDate = dateStr;
+      updateAiStatusBanner();
+      renderParentAiPanel();
+      if (!silent) showToast(`✨ 正在用 Gemini AI 為 ${dateStr} 生成全新小三題目...`);
+
+      const prompt = `You are a Hong Kong Primary 3 (香港小學三年級) Chinese & English teacher.
+Generate a 100% original, age-appropriate daily study pack for date ${dateStr} (variation seed: ${Date.now() % 100000}).
+Use Traditional Chinese (繁體中文，香港用語) for all Chinese items and Chinese explanations, and British English (Hong Kong Primary 3 level) for English items.
+Return strictly valid JSON with this exact schema:
+{
+  "story": {
+    "title": "${isEnglishDay ? 'Short English story title' : '繁體中文短篇故事題目'}",
+    "text": "${isEnglishDay ? '65-85 word engaging Primary 3 English story' : '110-140字香港小三品德/生活短篇故事'}",
+    "questions": [
+      { "q": "1. ...", "opts": ["correct", "wrong1", "wrong2", "wrong3"], "ans": 0, "explain": "..." },
+      { "q": "2. ...", "opts": ["correct", "wrong1", "wrong2", "wrong3"], "ans": 0, "explain": "..." },
+      { "q": "3. ...", "opts": ["correct", "wrong1", "wrong2", "wrong3"], "ans": 0, "explain": "..." }
+    ]
+  },
+  "cnRadicals": [ 5 unique Traditional Chinese radical MC questions, each with q, opts(4), ans(0-3), explain ],
+  "cnIdioms": [ 5 unique Traditional Chinese P3 idiom/measure-word/rhetoric MC questions, each with q, opts(4), ans(0-3), explain ],
+  "cnVocab": [ 5 unique Traditional Chinese P3 fill-in-the-blank vocabulary MC questions, each with q, opts(4), ans(0-3), explain ],
+  "cnRead": {
+    "passage": "80-110字全新繁體中文短文（含至少2個常見四字詞語）",
+    "questions": [
+      { "q": "【原文填充】請從短文中找出形容……的四字詞語：", "type": "text", "ans": "四字詞語", "explain": "..." },
+      { "q": "2. ...", "opts": ["...", "...", "...", "..."], "ans": 0, "explain": "..." },
+      { "q": "3. ...", "opts": ["...", "...", "...", "..."], "ans": 0, "explain": "..." }
+    ]
+  },
+  "enGrammar": [ 5 unique P3 English Grammar MC questions (tenses, wh-questions, prepositions, countable/uncountable), explanations in Traditional Chinese ],
+  "enRead": {
+    "passage": "A new Hong Kong P3 school poster or notice (5-7 lines with Date, Time, Place, Activities, Rules)",
+    "questions": [ 5 MC questions testing exact details from the poster, explanations in Traditional Chinese ]
+  },
+  "enSpell": [
+    { "emoji": "🍎", "word": "apple", "zh": "蘋果" },
+    { "emoji": "🚌", "word": "school bus", "zh": "校巴" },
+    { "emoji": "📚", "word": "library", "zh": "圖書館" }
+  ],
+  "enLong": {
+    "passage": "A new P3 English short email or diary entry (55-75 words)",
+    "questions": [
+      { "q": "1. ... (Answer in a complete sentence)", "sample": "...", "rules": { "must": ["keyword1", "keyword2"], "forbid": [], "properNouns": [] }, "explain": "..." },
+      { "q": "2. ... (Answer in a complete sentence)", "sample": "...", "rules": { "must": ["keyword1"], "forbid": [], "properNouns": [] }, "explain": "..." },
+      { "q": "3. ... (Answer in a complete sentence)", "sample": "...", "rules": { "must": ["keyword1"], "forbid": [], "properNouns": [] }, "explain": "..." }
+    ]
+  }
+}
+Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/library). Ensure every MC question has 4 distinct options and the ans index accurately points to the single correct option.`;
+
+      try {
+        const raw = await callGeminiJson(prompt, apiKey);
+        const valid = validateAiPack(raw, isEnglishDay);
+        if (!valid) throw new Error('AI 回傳題目格式未通過驗證');
+        saveAiPack(dateStr, valid);
+        aiGeneratingDate = null;
+        updateAiStatusBanner();
+        renderParentAiPanel();
+        if (!curQuiz) {
+          if (activeTab === 'park') renderTopicList();
+          if (activeTab === 'reading') renderReadingView();
+          if (activeTab === 'lobby') renderLobbyView();
+        }
+        if (!silent) {
+          SFX.correct();
+          showToast(`🤖 已成功為 ${dateStr} 生成全新 AI 題目！`);
+        }
+      } catch (err) {
+        aiGeneratingDate = null;
+        updateAiStatusBanner();
+        renderParentAiPanel();
+        if (!silent) {
+          showToast(`⚠️ AI 出題暫時未能連線，已自動使用擴大離線不重複題庫（${err.message || ''}）`);
+        }
+      }
+    }
+
+    function maybeAutoGenerateAiForDate(dateStr) {
+      if (!getGeminiKey() || !getAiConfig().enabled) return;
+      if (getActiveAiPack(dateStr)) return;
+      if (aiGeneratingDate) return;
+      generateAiPackForDate(dateStr, { force: false, silent: true });
+    }
+
     /* ==================== 2. 純香港廣東話女聲朗讀 ==================== */
     function updateSpeakStopBtn(speaking) {
       const stopBtn = document.getElementById('btn-stop-speak');
@@ -1930,6 +2387,106 @@
           { q: '2. 小宇最初為甚麼會摔倒在草地上？', opts: ['因為他掌握不到平衡', '因為單車輪胎破了', '因為路面結冰很滑', '因為有人推了他一把'], ans: 0, explain: '第二句提到「剛開始時，小宇總是掌握不到平衡」。' },
           { q: '3. 這個故事告訴我們甚麼道理？', opts: ['遇到困難不要放棄，堅持練習就能成功', '學踏單車是一件很危險的事', '摔倒了就應該立刻回家', '只有大人才能踏單車'], ans: 0, explain: '小宇不放棄、反覆練習最終成功，說明堅持不懈的重要性。' }
         ]
+      },
+      {
+        lang: 'zh-HK',
+        title: '雨中的黃色雨傘',
+        text: '星期三放學時，原本晴朗的天空突然烏雲密布，下起了傾盆大雨。小晴撐開黃色雨傘走到校門口，看見同班同學小美沒有帶傘，正眉頭緊鎖地張望。小晴主動走上前邀請她共撐雨傘，途中還悄悄把傘偏向小美那邊。安全送到屋苑樓下後，小美十分感動，兩人的友誼變得更加深厚。',
+        questions: [
+          { q: '1. 小美為甚麼站在校門口眉頭緊鎖？', opts: ['因為下大雨而她忘記帶雨傘', '因為她找不到書包', '因為校車還沒來', '因為她弄丟了功課'], ans: 0, explain: '文中指出突然下起傾盆大雨，小美沒有帶傘。' },
+          { q: '2. 途中哪一個細節最能看出小晴很體貼同學？', opts: ['她悄悄把雨傘偏向小美那邊', '她跑得比小美快', '她買了兩杯熱朱古力', '她借了一件外套給小美'], ans: 0, explain: '小晴把傘偏向小美那邊，寧願自己淋濕一點也不讓同學淋濕。' },
+          { q: '3. 這件事之後，小晴和小美的關係有甚麼變化？', opts: ['兩人的友誼變得更加深厚', '兩人不再說話', '兩人一起轉學', '兩人吵了一架'], ans: 0, explain: '最後一句寫明「兩人的友誼變得更加深厚」。' }
+        ]
+      },
+      {
+        lang: 'zh-HK',
+        title: '媽媽的小幫手',
+        text: '星期六下午，小欣看見媽媽忙完一整個星期的家務，累得坐在沙發上擦汗。小欣決定幫媽媽分擔家務，她穿上圍裙認真地掃地和抹桌子。雖然中途不小心撞翻了小水桶，但她沒有慌張，立刻蹲下來用毛巾把水抹乾。當客廳變得一塵不染時，媽媽開心地緊緊擁抱她，讚美她真是懂事的好女兒。',
+        questions: [
+          { q: '1. 小欣為甚麼主動決定幫忙做家務？', opts: ['因為她看到媽媽做家務很累，心疼媽媽', '因為老師佈置了功課', '因為媽媽答應買玩具給她', '因為家裏要開派對'], ans: 0, explain: '小欣看見媽媽累得坐在沙發上擦汗，決定替她分擔。' },
+          { q: '2. 小欣不小心撞翻水桶後怎樣處理？', opts: ['她沒有慌張，立刻用毛巾把地板抹乾', '她大哭着叫媽媽來收拾', '她假裝沒看見走回房間', '她放棄不再打掃'], ans: 0, explain: '文中寫道「她沒有慌張，立刻蹲下來用毛巾把水抹乾」。' },
+          { q: '3. 文中哪個成語形容打掃後的客廳非常乾淨？', opts: ['一塵不染', '人山人海', '烏雲密布', '目瞪口呆'], ans: 0, explain: '「一塵不染」形容地方極為潔淨，沒有一點灰塵。' }
+        ]
+      },
+      {
+        lang: 'zh-HK',
+        title: '長椅上的棕色銀包',
+        text: '放學途中，小朗經過屋苑公園，發現木長椅上放着一個棕色皮銀包，四周卻沒有人。小朗心想：「失主發現不見銀包一定焦急萬分！」於是他決定留在長椅旁耐心等候。十分鐘後，一位滿頭白髮的伯伯氣喘吁吁地跑回來尋找，小朗立刻雙手奉還銀包。伯伯連聲道謝，稱讚他拾金不昧。',
+        questions: [
+          { q: '1. 小朗在公園的哪裏發現了棕色銀包？', opts: ['木長椅上', '草叢裏面', '鞦韆旁邊', '垃圾桶旁'], ans: 0, explain: '第一句寫明「發現木長椅上放着一個棕色皮銀包」。' },
+          { q: '2. 伯伯跑回來找銀包時是甚麼樣子？', opts: ['氣喘吁吁、非常焦急', '悠閒散步', '開懷大笑', '慢慢看報紙'], ans: 0, explain: '文中提到伯伯「氣喘吁吁地跑回來尋找」。' },
+          { q: '3. 伯伯稱讚小朗具備甚麼美德？', opts: ['拾金不昧', '勤奮讀書', '熱愛運動', '節儉儲蓄'], ans: 0, explain: '最後一句寫明「稱讚他拾金不昧」。' }
+        ]
+      },
+      {
+        lang: 'zh-HK',
+        title: '陽台上的向日葵',
+        text: '春天來了，小敏在陽台的花盆裏播下一顆向日葵種子。每天上學前，她都小心翼翼地為泥土澆水。一星期後，泥土鑽出了嫩綠的小芽；有一次下大風雨，小敏還急忙把花盆搬回屋內保護。經過兩個月的悉心照料，盆栽終於開出一朵金黃色的大向日葵，小敏喜出望外！',
+        questions: [
+          { q: '1. 下大風雨時，小敏怎樣保護她的向日葵盆栽？', opts: ['急忙把花盆搬回屋內', '用報紙蓋住它', '再澆一大桶水', '把它送給鄰居'], ans: 0, explain: '文中寫道「有一次下大風雨，小敏還急忙把花盆搬回屋內保護」。' },
+          { q: '2. 播種後過了多久，泥土才鑽出嫩綠小芽？', opts: ['一星期後', '第二天', '兩個月後', '半年後'], ans: 0, explain: '第三句寫明「一星期後，泥土鑽出了嫩綠的小芽」。' },
+          { q: '3. 向日葵開花後，小敏的心情可以用哪個成語形容？', opts: ['喜出望外', '垂頭喪氣', '忐忑不安', '鴉雀無聲'], ans: 0, explain: '最後一句寫明「小敏喜出望外」。' }
+        ]
+      },
+      {
+        lang: 'zh-HK',
+        title: '難忘的接力賽',
+        text: '學校運動會那天，操場上彩旗飄揚。小海參加了班際接力賽，擔任最後一棒。接過紅色接力棒後，他全力向前衝刺，卻一不小心絆倒，擦傷了膝蓋。小海咬緊牙關沒有放棄，立刻爬起來堅持衝過終點線。雖然沒能拿到冠軍，但全班同學依然熱烈鼓掌，為他的體育精神喝采！',
+        questions: [
+          { q: '1. 小海在班際接力賽中負責跑哪一棒？', opts: ['最後一棒', '第一棒', '第二棒', '裁判員'], ans: 0, explain: '第二句寫明「擔任最後一棒」。' },
+          { q: '2. 小海摔倒擦傷膝蓋後怎樣做？', opts: ['咬緊牙關爬起來繼續跑過終點', '坐在跑道上大哭', '把接力棒交給老師', '放棄比賽走回看台'], ans: 0, explain: '小海沒有放棄，立刻爬起來堅持衝過終點線。' },
+          { q: '3. 雖然沒拿冠軍，同學們為甚麼依然熱烈鼓掌？', opts: ['因為欣賞他堅持不懈的體育精神', '因為比賽提早結束', '因為天氣很涼爽', '因為大家收到禮物'], ans: 0, explain: '最後一句寫明「為他的體育精神喝采」。' }
+        ]
+      },
+      {
+        lang: 'zh-HK',
+        title: '安靜的圖書館',
+        text: '星期天上午，小文去公共圖書館借故事書。原本館裏鴉雀無聲，突然有兩個小男孩在書架間追逐嬉笑，令周圍專心看書的讀者皺起眉頭。圖書管理員阿姨溫柔地豎起食指，輕聲提醒他們保持安靜。兩個男孩紅着臉點頭道歉，隨後坐到窗邊安靜地看起繪本來。',
+        questions: [
+          { q: '1. 兩個小男孩在圖書館裏做了甚麼不恰當的行為？', opts: ['在書架間追逐嬉笑', '把書放整齊', '坐在窗邊畫畫', '輕聲問管理員問題'], ans: 0, explain: '文中指出他們「在書架間追逐嬉笑」，影響其他讀者。' },
+          { q: '2. 圖書管理員阿姨怎樣提醒他們？', opts: ['溫柔地豎起食指，輕聲提醒保持安靜', '大聲呼喝把他們趕出去', '打電話給學校老師', '沒有理會他們'], ans: 0, explain: '管理員以溫柔禮貌的方式輕聲提醒他們。' },
+          { q: '3. 這個故事提醒我們在圖書館應該怎樣做？', opts: ['保持安靜，尊重其他讀者', '多帶零食進去吃', '和朋友比賽跑步', '把喜歡的書藏起來'], ans: 0, explain: '圖書館是公共閱讀場所，應該保持安靜、知錯能改。' }
+        ]
+      },
+      {
+        lang: 'zh-HK',
+        title: '救助受傷的小黃狗',
+        text: '放學回家的路上，小杰和爸爸在公園草叢裏聽到微弱的叫聲，原來是一隻前腳受傷的小黃狗正瑟瑟發抖。小杰於心不忍，立刻用毛巾輕輕包住小狗，和爸爸趕去獸醫診所。獸醫細心地替小狗清洗傷口並包紮繃帶後，小狗開心地搖起尾巴。一家人決定收養牠，給牠一個溫暖的家。',
+        questions: [
+          { q: '1. 小杰和爸爸在哪裏發現受傷的小黃狗？', opts: ['公園草叢裏', '巴士站旁', '學校操場', '超級市場門口'], ans: 0, explain: '第一句寫明「在公園草叢裏聽到微弱的叫聲」。' },
+          { q: '2. 小杰用甚麼物品包住小黃狗送去獸醫診所？', opts: ['毛巾', '報紙', '塑膠袋', '書包'], ans: 0, explain: '文中提到「立刻用毛巾輕輕包住小狗」。' },
+          { q: '3. 最後小黃狗的結局是怎樣的？', opts: ['小杰一家人決定收養牠', '小狗跑回草叢不見了', '小狗留在診所工作', '小狗被送去動物園'], ans: 0, explain: '最後一句寫道「一家人決定收養牠，給牠一個溫暖的家」。' }
+        ]
+      },
+      {
+        lang: 'zh-HK',
+        title: '秘密的生日蛋糕',
+        text: '今天是媽媽的生日，小彤和爸爸決定親手做一個草莓蛋糕給她驚喜。在廚房裏，小彤用力攪拌麵糊時，鼻尖不小心沾上了白麵粉，逗得爸爸哈哈大笑。蛋糕焗好後，他們細心地塗上忌廉，擺滿紅通通的草莓並插上蠟燭。晚上熄燈捧出蛋糕唱生日歌時，媽媽感動得熱淚盈眶。',
+        questions: [
+          { q: '1. 小彤和爸爸為誰準備了生日蛋糕？', opts: ['媽媽', '爺爺', '妹妹', '老師'], ans: 0, explain: '第一句寫明「今天是媽媽的生日」。' },
+          { q: '2. 做蛋糕途中發生了甚麼有趣的小插曲？', opts: ['小彤鼻尖不小心沾上了白麵粉', '爸爸忘記買雞蛋', '烤箱停電了', '小貓偷吃了草莓'], ans: 0, explain: '小彤攪拌麵糊時鼻尖沾上白麵粉，逗得爸爸大笑。' },
+          { q: '3. 媽媽看到蛋糕和聽到生日歌後有甚麼反應？', opts: ['感動得熱淚盈眶', '嚇了一跳跑開', '覺得太甜不肯吃', '完全沒有察覺'], ans: 0, explain: '最後一句寫明「媽媽感動得熱淚盈眶」。' }
+        ]
+      },
+      {
+        lang: 'zh-HK',
+        title: '熱鬧的端午龍舟',
+        text: '農曆五月初五端午節早上，小軒和婆婆在廚房裏學包糭子。婆婆教他把竹葉摺成漏斗形，放進糯米和餡料，再仔細綁上棉繩。下午全家去沙田城門河觀賞龍舟比賽，河面上鑼鼓喧天，健兒們齊心協力划動木槳，龍舟飛快前進。兩岸觀眾歡呼喝采，令小軒感受到傳統節日的魅力。',
+        questions: [
+          { q: '1. 端午節是在農曆哪一天？', opts: ['農曆五月初五', '農曆八月十五', '農曆正月初一', '農曆九月初九'], ans: 0, explain: '第一句寫明「農曆五月初五端午節」。' },
+          { q: '2. 小軒一家下午去哪裏看龍舟比賽？', opts: ['沙田城門河', '太平山頂', '海洋公園', '維多利亞公園'], ans: 0, explain: '文中指出「下午全家去沙田城門河觀賞龍舟比賽」。' },
+          { q: '3. 婆婆教小軒把竹葉摺成甚麼形狀來包糭子？', opts: ['漏斗形', '正方形', '圓球形', '長方形'], ans: 0, explain: '文中寫道「把竹葉摺成漏斗形」。' }
+        ]
+      },
+      {
+        lang: 'zh-HK',
+        title: '第一次自己買東西',
+        text: '星期日下午，媽媽忙着煲湯，便寫了一張購物清單，請小樂自己去樓下超級市場買牛奶和雞蛋。小樂推着小購物車，先認真核對牛奶的有效日期，再小心翼翼地挑了一盒沒有裂縫的雞蛋。付款後，他仔細點算找續的硬幣，放進環保袋安全拿回家。媽媽豎起大拇指稱讚他長大獨立了！',
+        questions: [
+          { q: '1. 媽媽請小樂去超級市場買哪兩樣物品？', opts: ['牛奶和雞蛋', '麵包和蘋果', '米和食用油', '糖果和薯片'], ans: 0, explain: '第一句寫明買「牛奶和雞蛋」。' },
+          { q: '2. 小樂挑選牛奶和雞蛋時有甚麼細心的表現？', opts: ['核對有效日期，並檢查雞蛋有沒有裂縫', '隨便拿最便宜的', '請陌生人幫忙拿', '忘記看清單多買了零食'], ans: 0, explain: '小樂懂得檢查食用日期及雞蛋是否完好。' },
+          { q: '3. 小樂用甚麼袋子把買好的東西拿回家？', opts: ['環保袋', '書包', '紙箱', '衣服口袋'], ans: 0, explain: '文中提到「放進環保袋安全拿回家」。' }
+        ]
       }
     ];
 
@@ -1973,6 +2530,116 @@
           { q: '2. What did Ethan find inside a science book?', opts: ['A bookmark', 'A pencil case', 'A library card', 'A ten-dollar coin'], ans: 0, explain: 'The text says: "Ethan found a bookmark left inside a science book."' },
           { q: '3. Which class is Benny in?', opts: ['Class 3B', 'Class 3A', 'Class 3C', 'Class 3D'], ans: 0, explain: 'The story mentions "Benny from Class 3B".' }
         ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'A Rainy Walk Home',
+        text: 'On Tuesday afternoon, heavy rain fell just as school ended. Lily forgot her umbrella and looked worried at the school gate. Her classmate Noah saw her and offered to share his big blue umbrella. They walked slowly to the bus stop together, laughing as they jumped over small puddles. Lily thanked Noah warmly for being such a caring friend.',
+        questions: [
+          { q: '1. Why did Lily look worried at the school gate?', opts: ['She forgot her umbrella in the rain', 'She lost her lunch box', 'She missed the school bus', 'She forgot her PE uniform'], ans: 0, explain: 'The story says Lily forgot her umbrella when heavy rain fell.' },
+          { q: '2. What colour was Noah\'s umbrella?', opts: ['Blue', 'Yellow', 'Green', 'Red'], ans: 0, explain: 'Noah offered to share his big blue umbrella.' },
+          { q: '3. Where did Lily and Noah walk together?', opts: ['To the bus stop', 'To the supermarket', 'To the park', 'To the library'], ans: 0, explain: 'They walked slowly to the bus stop together.' }
+        ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'The Little Sunflower',
+        text: 'In spring, Grace planted three sunflower seeds in a brown pot on her balcony. Every morning before school, she watered the soil gently and checked for green shoots. After six weeks, a tall stem grew and a bright yellow sunflower opened towards the sun. Grace drew a picture of her flower in her science notebook and felt very proud.',
+        questions: [
+          { q: '1. How many sunflower seeds did Grace plant?', opts: ['Three seeds', 'Two seeds', 'Five seeds', 'Ten seeds'], ans: 0, explain: 'The first sentence states she planted three sunflower seeds.' },
+          { q: '2. When did Grace water the soil?', opts: ['Every morning before school', 'Every night before bed', 'Every Friday afternoon', 'Every Sunday at noon'], ans: 0, explain: 'She watered the soil gently every morning before school.' },
+          { q: '3. How long did it take for the yellow sunflower to bloom?', opts: ['Six weeks', 'Two days', 'Two weeks', 'One year'], ans: 0, explain: 'The text states: "After six weeks, a tall stem grew and a bright yellow sunflower opened."' }
+        ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'Ocean Park Adventure',
+        text: 'During the Easter holiday, Ryan visited Ocean Park with his uncle. First, they rode the cable car high above the sea and saw tiny boats below. Next, they walked through the giant aquarium tunnel and watched colourful clownfish and sea turtles glide overhead. Ryan\'s favourite part was the playful dolphin show. He bought a small dolphin keychain before going home.',
+        questions: [
+          { q: '1. Who did Ryan visit Ocean Park with?', opts: ['His uncle', 'His sister', 'His teacher', 'His grandfather'], ans: 0, explain: 'The first sentence says Ryan visited Ocean Park with his uncle.' },
+          { q: '2. What did Ryan see from the cable car?', opts: ['Tiny boats below on the sea', 'Snowy mountains', 'Tall skyscrapers', 'A train station'], ans: 0, explain: 'They rode the cable car high above the sea and saw tiny boats below.' },
+          { q: '3. What souvenir did Ryan buy before going home?', opts: ['A small dolphin keychain', 'A panda hat', 'A toy shark', 'A T-shirt'], ans: 0, explain: 'The last sentence mentions he bought a small dolphin keychain.' }
+        ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'Baking Banana Muffins',
+        text: 'On Sunday morning, Ben helped his dad bake banana muffins for Mother\'s Day. Ben mashed three ripe bananas with a fork while Dad mixed flour, eggs and milk in a bowl. Soon, a sweet smell filled the whole flat. When Mum woke up and saw the warm muffins with a handmade card on the table, she gave them both a huge hug.',
+        questions: [
+          { q: '1. Why did Ben and his dad bake banana muffins?', opts: ['For Mother\'s Day', 'For Christmas', 'For a school picnic', 'For Ben\'s birthday'], ans: 0, explain: 'The first sentence says they baked banana muffins for Mother\'s Day.' },
+          { q: '2. What tool did Ben use to mash the bananas?', opts: ['A fork', 'A knife', 'Chopsticks', 'A whisk'], ans: 0, explain: 'The story says: "Ben mashed three ripe bananas with a fork."' },
+          { q: '3. What else was placed on the table beside the warm muffins?', opts: ['A handmade card', 'A bunch of roses', 'A glass of orange juice', 'A chocolate cake'], ans: 0, explain: 'Mum saw the warm muffins with a handmade card on the table.' }
+        ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'A Day at the Science Museum',
+        text: 'Last Friday, Class 3A went on a school trip to the Hong Kong Science Museum. The students saw a huge energy machine with rolling balls and ringing bells. In the mirror room, Jason laughed loudly because the curved mirrors made him look super tall and thin! Before leaving, everyone wrote three fun facts they learned on their worksheets.',
+        questions: [
+          { q: '1. Which class visited the Hong Kong Science Museum?', opts: ['Class 3A', 'Class 3B', 'Class 3C', 'Class 3D'], ans: 0, explain: 'The first sentence says Class 3A went on a school trip.' },
+          { q: '2. Why did Jason laugh loudly in the mirror room?', opts: ['The curved mirrors made him look super tall and thin', 'He saw a funny clown', 'His friend told a joke', 'He won a quiz prize'], ans: 0, explain: 'The curved mirrors made Jason look super tall and thin.' },
+          { q: '3. What did the students write on their worksheets before leaving?', opts: ['Three fun facts they learned', 'A long story about dinosaurs', 'Ten maths questions', 'A list of snacks'], ans: 0, explain: 'Everyone wrote three fun facts they learned on their worksheets.' }
+        ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'Grandpa\'s Dim Sum Breakfast',
+        text: 'Every Sunday at eight o\'clock, Kevin goes to a lively Chinese restaurant with his grandparents. Grandpa loves pouring hot jasmine tea for everyone. Kevin always orders steamed barbecue pork buns and crispy spring rolls. While eating, Grandpa tells interesting stories about Hong Kong when he was a little boy. Kevin enjoys their weekly breakfast very much.',
+        questions: [
+          { q: '1. What time does Kevin go to the Chinese restaurant on Sundays?', opts: ['At eight o\'clock', 'At seven o\'clock', 'At ten o\'clock', 'At twelve o\'clock'], ans: 0, explain: 'The first sentence states: "Every Sunday at eight o\'clock..."' },
+          { q: '2. What kind of tea does Grandpa pour for everyone?', opts: ['Hot jasmine tea', 'Iced lemon tea', 'Green apple tea', 'Milk tea'], ans: 0, explain: 'Grandpa loves pouring hot jasmine tea for everyone.' },
+          { q: '3. What does Grandpa do while they eat?', opts: ['He tells stories about Hong Kong in the past', 'He reads a newspaper silently', 'He plays mobile games', 'He draws pictures'], ans: 0, explain: 'Grandpa tells interesting stories about Hong Kong when he was a little boy.' }
+        ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'The Brave Little Cyclist',
+        text: 'During the winter break, Amy practised riding her pink two-wheel bicycle at Sha Tin Park. At first, she wobbled and fell onto the soft grass twice. She felt disappointed, but her elder brother encouraged her to look straight ahead and keep pedalling. After half an hour of practice, Amy rode smoothly all the way to the bridge with a big smile!',
+        questions: [
+          { q: '1. Where did Amy practise riding her bicycle?', opts: ['At Sha Tin Park', 'At Victoria Park', 'At Kowloon Park', 'On the school roof'], ans: 0, explain: 'The first sentence states she practised at Sha Tin Park.' },
+          { q: '2. Who encouraged Amy not to give up?', opts: ['Her elder brother', 'Her younger sister', 'Her PE teacher', 'Her neighbour'], ans: 0, explain: 'Her elder brother encouraged her to look straight ahead and keep pedalling.' },
+          { q: '3. How long did it take Amy to ride smoothly to the bridge?', opts: ['Half an hour', 'Five minutes', 'Three hours', 'Two days'], ans: 0, explain: 'The last sentence says: "After half an hour of practice..."' }
+        ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'Cleaning the Classroom',
+        text: 'On Friday afternoon, all students in Class 3C stayed for twenty minutes to clean their classroom. Daniel wiped the whiteboard until it shone, while Zoe arranged the storybooks neatly on the bookshelf. Other classmates swept the floor and emptied the recycling bin. When Miss Ho returned, she praised them for their great teamwork.',
+        questions: [
+          { q: '1. How long did Class 3C spend cleaning the classroom?', opts: ['Twenty minutes', 'Ten minutes', 'One hour', 'Forty minutes'], ans: 0, explain: 'The first sentence states they stayed for twenty minutes.' },
+          { q: '2. What job did Zoe do?', opts: ['She arranged the storybooks neatly', 'She wiped the whiteboard', 'She swept the floor', 'She cleaned the windows'], ans: 0, explain: 'The text says: "Zoe arranged the storybooks neatly on the bookshelf."' },
+          { q: '3. Why did Miss Ho praise the students?', opts: ['For their great teamwork', 'For singing a song', 'For winning a football match', 'For drawing nice posters'], ans: 0, explain: 'Miss Ho praised them for their great teamwork.' }
+        ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'The Star Ferry Ride',
+        text: 'One cool evening in November, Sam and his parents took the green-and-white Star Ferry from Tsim Sha Tsui to Central. Sam sat near the railing and felt the gentle sea breeze on his face. Across the harbour, thousands of colourful lights sparkled on the tall buildings like stars. Sam thought the ten-minute ferry ride was magical!',
+        questions: [
+          { q: '1. Where did the Star Ferry travel from and to?', opts: ['From Tsim Sha Tsui to Central', 'From Sha Tin to Tai Po', 'From Wan Chai to Chai Wan', 'From Lantau to Sai Kung'], ans: 0, explain: 'They took the Star Ferry from Tsim Sha Tsui to Central.' },
+          { q: '2. What colours is the Star Ferry in the story?', opts: ['Green and white', 'Red and yellow', 'Blue and orange', 'Black and silver'], ans: 0, explain: 'The text describes it as "the green-and-white Star Ferry".' },
+          { q: '3. How long did the ferry ride take?', opts: ['Ten minutes', 'Thirty minutes', 'One hour', 'Two minutes'], ans: 0, explain: 'The last sentence calls it "the ten-minute ferry ride".' }
+        ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'Helping an Elderly Neighbour',
+        text: 'After school on Thursday, Marcus saw Mrs Cheung, his elderly neighbour, carrying two heavy bags of apples and vegetables near the lift. Marcus quickly ran over and offered to carry one bag up to the ninth floor for her. Mrs Cheung smiled gratefully and gave Marcus two sweet red apples to thank him for his kindness.',
+        questions: [
+          { q: '1. Who did Marcus help near the lift?', opts: ['His elderly neighbour Mrs Cheung', 'His classmate Tim', 'The school postman', 'His aunt'], ans: 0, explain: 'Marcus saw Mrs Cheung, his elderly neighbour, carrying heavy bags.' },
+          { q: '2. Which floor did Marcus help carry the bag up to?', opts: ['The ninth floor', 'The third floor', 'The fifth floor', 'The ground floor'], ans: 0, explain: 'Marcus offered to carry one bag up to the ninth floor.' },
+          { q: '3. What did Mrs Cheung give Marcus to thank him?', opts: ['Two sweet red apples', 'A box of chocolates', 'A comic book', 'Ten dollars'], ans: 0, explain: 'Mrs Cheung gave Marcus two sweet red apples.' }
+        ]
+      },
+      {
+        lang: 'en-GB',
+        title: 'A Visit to the Pet Shop',
+        text: 'On Saturday morning, Olivia went with her mother to a pet shop to buy food for her goldfish. Inside the bright shop, Olivia watched two fluffy white rabbits nibbling carrots and a green parrot saying "Hello!" politely. Olivia did not tap the glass tanks because she knew loud noises could scare the little animals.',
+        questions: [
+          { q: '1. Why did Olivia and her mother go to the pet shop?', opts: ['To buy food for her goldfish', 'To buy a new puppy', 'To wash her cat', 'To see a vet'], ans: 0, explain: 'They went to buy food for her goldfish.' },
+          { q: '2. What did the green parrot say?', opts: ['"Hello!"', '"Goodbye!"', '"Thank you!"', '"Good night!"'], ans: 0, explain: 'The green parrot said "Hello!" politely.' },
+          { q: '3. Why did Olivia NOT tap the glass tanks?', opts: ['Because loud noises could scare the animals', 'Because the glass was dirty', 'Because her hands were full', 'Because the shop was closed'], ans: 0, explain: 'The last sentence explains she knew loud noises could scare the little animals.' }
+        ]
       }
     ];
 
@@ -1990,7 +2657,7 @@
     function buildCurriculum(dateStr) {
       const seed = hashDateSeed(dateStr, 101);
 
-      /* ---------- 中文科 (4 關) ---------- */
+      /* ---------- 中文科 (4 關：擴大不重複題庫) ---------- */
       const cnRadicals = [
         { q: '「提、拍、掃、推」這四個字都屬於哪一個部首？', opts: ['手部（扌）', '木部', '人部（亻）', '彳部'], ans: 0, explain: '這四個字都與手的動作有關，左旁「扌」是手部。' },
         { q: '「樹、橋、林、椅」這四個字都屬於哪一個部首？', opts: ['大口部（囗）', '木部', '小口部（口）', '手部'], ans: 1, explain: '這四個字都與樹木或木製品有關，部首是木部。' },
@@ -2005,7 +2672,33 @@
         { q: '「收、放、改、教」這四個字的右旁「攵」屬於哪一個部首？', opts: ['攴部（攵）', '又部', '文部', '彳部'], ans: 0, explain: '「攵」（反文旁）是「攴」的變形，屬於攴部，與手持器械或動作有關。' },
         { q: '「友、取、受、叔」這四個字都含有「又」，它們屬於哪一個部首？', opts: ['攴部（攵）', '又部', '手部（扌）', '人部'], ans: 1, explain: '「又」在古文字中代表右手，這四個字都屬於又部。' },
         { q: '「明、晴、晚、時」這四個字都屬於哪一個部首？', opts: ['目部', '日部', '月部', '白部'], ans: 1, explain: '這四個字都與太陽、時間或天氣明暗有關，部首是日部。' },
-        { q: '「眼、睛、看、睡」這四個字都屬於哪一個部首？', opts: ['日部', '目部', '見部', '耳部'], ans: 1, explain: '這四個字都與眼睛或觀看動作有關，部首是目部。' }
+        { q: '「眼、睛、看、睡」這四個字都屬於哪一個部首？', opts: ['日部', '目部', '見部', '耳部'], ans: 1, explain: '這四個字都與眼睛或觀看動作有關，部首是目部。' },
+        { q: '「冰、冷、凍、涼」這四個字的左旁「冫」屬於哪一個部首？', opts: ['水部（氵）', '冫部（兩點水）', '雨部', '火部'], ans: 1, explain: '左邊兩點水「冫」代表寒冷、冰凍，屬於冫部。' },
+        { q: '「燒、烤、燈、煮」這四個字都屬於哪一個部首？', opts: ['火部（火／灬）', '水部', '日部', '土部'], ans: 0, explain: '左旁「火」和底下的四點底「灬」都屬於火部，與火或加熱有關。' },
+        { q: '「跑、跳、踩、踢」這四個字都屬於哪一個部首？', opts: ['手部', '足部（⻊）', '走部', '彳部'], ans: 1, explain: '左旁「⻊」是足部，多與雙腳的動作有關。' },
+        { q: '「遠、近、送、迎」這四個字的「辶」屬於哪一個部首？', opts: ['辵部（辶）', '廴部', '走部', '彳部'], ans: 0, explain: '「辶」（走之底）屬於辵部，多與行走、距離或移動有關。' },
+        { q: '「籠、筆、籃、笛」這四個字的字頭「⺮」屬於哪一個部首？', opts: ['艸部（艹）', '竹部（⺮）', '木部', '禾部'], ans: 1, explain: '字頭「⺮」是竹部，古時這些物品多用竹子製成。' },
+        { q: '「紅、綠、紙、線」這四個字的左旁「糹」屬於哪一個部首？', opts: ['糸部（糹）', '衣部（衤）', '示部（礻）', '木部'], ans: 0, explain: '「糹」是糸部（絞絲旁），與絲織品、布料或顏色有關。' },
+        { q: '「衫、袖、裙、補」這四個字的左旁「衤」屬於哪一個部首？', opts: ['示部（礻）', '衣部（衤）', '糸部（糹）', '巾部'], ans: 1, explain: '兩點的「衤」是衣部，與衣服有關；只有一點的「礻」才是示部。' },
+        { q: '「祝、福、禮、神」這四個字的左旁「礻」屬於哪一個部首？', opts: ['衣部（衤）', '示部（礻）', '言部', '心部'], ans: 1, explain: '一點的「礻」是示部，多與祭祀、祝福、禮儀有關。' },
+        { q: '「鐵、銀、銅、鐘」這四個字都屬於哪一個部首？', opts: ['金部（釒）', '石部', '土部', '木部'], ans: 0, explain: '左旁「釒」是金部，與金屬或金屬製品有關。' },
+        { q: '「城、牆、地、坡」這四個字都屬於哪一個部首？', opts: ['石部', '山部', '土部', '木部'], ans: 2, explain: '左旁「土」是土部，與泥土、地形或建築有關。' },
+        { q: '「雪、雷、雲、霧」這四個字都屬於哪一個部首？', opts: ['水部', '雨部', '日部', '風部'], ans: 1, explain: '字頭「雨」屬於雨部，多與天氣自然現象有關。' },
+        { q: '「蝴蝶、蜜蜂、蜻蜓、螞蟻」中的漢字都屬於哪一個部首？', opts: ['魚部', '鳥部', '虫部', '犬部'], ans: 2, explain: '左旁「虫」是虫部，與昆蟲或爬行動物有關。' },
+        { q: '「貓、狗、猴、狐」這四個字的左旁「犭」屬於哪一個部首？', opts: ['犬部（犭）', '虫部', '馬部', '牛部'], ans: 0, explain: '反犬旁「犭」是犬部，多與獸類動物有關。' },
+        { q: '「鴨、鴿、鵝、鶴」這四個字都屬於哪一個部首？', opts: ['隹部', '鳥部', '羽部', '虫部'], ans: 1, explain: '右旁「鳥」是鳥部，多與鳥類有關。' },
+        { q: '「餅、飯、餓、飽」這四個字的左旁「飠」屬於哪一個部首？', opts: ['食部（飠）', '口部', '米部', '禾部'], ans: 0, explain: '左旁「飠」是食部，與食物、進食或飢飽有關。' },
+        { q: '「病、痛、瘦、療」這四個字的字框「疒」屬於哪一個部首？', opts: ['广部', '厂部', '疒部（病字頭）', '尸部'], ans: 2, explain: '「疒」是病字頭（疒部），多與疾病或治療有關。' },
+        { q: '「買、賣、貴、貨」這四個字都含有「貝」，屬於哪一個部首？', opts: ['見部', '貝部', '目部', '頁部'], ans: 1, explain: '古時以貝殼當作貨幣，所以與金錢交易有關的字多屬貝部。' },
+        { q: '「秋、種、稻、秒」這四個字的左旁「禾」屬於哪一個部首？', opts: ['木部', '禾部', '米部', '艸部'], ans: 1, explain: '「禾」比「木」多上面一撇，代表莊稼穀物，屬禾部。' },
+        { q: '「家、安、完、寶」這四個字的字頭「宀」屬於哪一個部首？', opts: ['穴部', '宀部（寶蓋頭）', '冖部', '广部'], ans: 1, explain: '「宀」像屋頂，屬宀部，與房屋、居住或安全有關。' },
+        { q: '「騎、馳、驕、驗」這四個字都屬於哪一個部首？', opts: ['馬部', '車部', '牛部', '犬部'], ans: 0, explain: '左旁「馬」是馬部，古時與馬匹或騎行有關。' },
+        { q: '「輪、輕、軟、較」這四個字都屬於哪一個部首？', opts: ['馬部', '車部', '金部', '木部'], ans: 1, explain: '左旁「車」是車部，與車輛、運輸或載重有關。' },
+        { q: '「破、碎、硬、磚」這四個字都屬於哪一個部首？', opts: ['土部', '石部', '山部', '金部'], ans: 1, explain: '左旁「石」是石部，與石頭或堅硬物體有關。' },
+        { q: '「船、航、艦、艙」這四個字都屬於哪一個部首？', opts: ['水部', '舟部', '木部', '車部'], ans: 1, explain: '左旁「舟」代表小船，屬舟部，多與船隻航行有關。' },
+        { q: '「媽、妹、姐、奶」這四個字都屬於哪一個部首？', opts: ['人部', '女部', '子部', '母部'], ans: 1, explain: '左旁「女」是女部，多與女性稱謂有關。' },
+        { q: '「臉、腳、背、胖」這四個字中的「月」旁其實屬於哪一個部首？', opts: ['月部（月亮）', '肉部（肉月旁）', '日部', '目部'], ans: 1, explain: '與人體部位有關的「月」旁其實是「肉」的變形，稱為肉部（肉月旁）。' },
+        { q: '「問、聞、閉、閃」這四個字都屬於哪一個部首？', opts: ['門部', '口部', '日部', '大口部'], ans: 0, explain: '這四個字都以「門」為外框或核心部首（註：問、聞字形含門，閉、閃均屬門部）。' }
       ];
 
       const cnVocabFill = [
@@ -2037,7 +2730,28 @@
         { q: '春風吹過，幾隻美麗的蝴蝶在花叢中（　　　　），好像在開舞會。', opts: ['翩翩起舞', '五彩繽紛', '恍然大悟', '聚精會神'], ans: 0, explain: '「翩翩起舞」形容輕快地跳起舞來。' },
         { q: '今天在主題公園玩了所有機動遊戲，大家都玩得非常（　　）。', opts: ['盡興', '充實', '驚奇', '迅速'], ans: 0, explain: '「盡興」指興趣得到充分的滿足。' },
         { q: '假期結束了，我們（　　　　）地跟鄉下的爺爺奶奶道別。', opts: ['依依不捨', '聚精會神', '恍然大悟', '五彩繽紛'], ans: 0, explain: '「依依不捨」形容非常留戀、捨不得離開。' },
-        { q: '這次全班一起去露營的快樂時光，成為我心中最珍貴的（　　）。', opts: ['回憶', '祕密', '啟發', '慶祝'], ans: 0, explain: '「回憶」指回想過去的事情或留下的記憶。' }
+        { q: '這次全班一起去露營的快樂時光，成為我心中最珍貴的（　　）。', opts: ['回憶', '祕密', '啟發', '慶祝'], ans: 0, explain: '「回憶」指回想過去的事情或留下的記憶。' },
+        { q: '妹妹把這套積木小心（　　）地堆疊起來，生怕一碰就倒塌。', opts: ['翼翼', '匆匆', '漸漸', '默默'], ans: 0, explain: '「小心翼翼」形容舉動非常謹慎，絲毫不敢疏忽。' },
+        { q: '經過一個月的刻苦訓練，小宇的游泳成績終於有了明顯的（　　）。', opts: ['進步', '退步', '困難', '猶豫'], ans: 0, explain: '「進步」指向前發展，比以前更好。' },
+        { q: '老師經常（　　）我們要養成每天閱讀的好習慣。', opts: ['鼓勵', '責罵', '打擾', '拒絕'], ans: 0, explain: '「鼓勵」指激發、勉勵別人做得更好。' },
+        { q: '山谷裏的溪水十分（　　），連水底的小石子和魚兒都看得一清二楚。', opts: ['清澈', '渾濁', '喧鬧', '粗糙'], ans: 0, explain: '「清澈」形容水非常清淨透明。' },
+        { q: '在圖書館看書時，大家應該保持（　　），切勿大聲談笑。', opts: ['安靜', '熱鬧', '焦急', '興奮'], ans: 0, explain: '「安靜」指沒有聲音、不吵鬧。' },
+        { q: '小晴打破了花瓶後勇敢認錯，大家都讚賞她的（　　）。', opts: ['誠實', '驕傲', '膽怯', '自私'], ans: 0, explain: '「誠實」指言行一致、不說謊話。' },
+        { q: '他每天放學後都（　　）完成功課，然後才去操場打籃球。', opts: ['準時', '隨便', '馬虎', '遲到'], ans: 0, explain: '「準時」指依照規定時間完成，不拖延。' },
+        { q: '看到老奶奶提着重物，小朗（　　）走上前幫忙提袋子。', opts: ['主動', '被動', '猶豫', '逃避'], ans: 0, explain: '「主動」指不待別人催促而自覺地行動。' },
+        { q: '這份禮物雖然不昂貴，卻充滿了爺爺對我深深的（　　）。', opts: ['關懷', '懷疑', '抱怨', '羨慕'], ans: 0, explain: '「關懷」指關心和愛護。' },
+        { q: '經過大家的共同（　　），課室很快就被打掃得乾乾淨淨。', opts: ['努力', '爭吵', '休息', '放棄'], ans: 0, explain: '「努力」指盡最大力量去做事。' },
+        { q: '冬天來臨時，北風呼呼地吹，天氣變得十分（　　）。', opts: ['寒冷', '炎熱', '溫暖', '潮濕'], ans: 0, explain: '「寒冷」形容氣溫非常低。' },
+        { q: '妹妹把心愛的小熊玩偶（　　）在床頭，每晚伴着它入睡。', opts: ['擺放', '丟棄', '隱藏', '破壞'], ans: 0, explain: '「擺放」指安放、陳列整齊。' },
+        { q: '小狗看到主人回家，立刻開心地（　　）尾巴跑過來迎接。', opts: ['搖動', '停止', '隱藏', '縮回'], ans: 0, explain: '「搖動」指來回擺動。' },
+        { q: '我們要（　　）每一粒米飯，因為農夫耕種非常辛苦。', opts: ['珍惜', '浪費', '討厭', '忘記'], ans: 0, explain: '「珍惜」指珍重愛惜，不浪費。' },
+        { q: '太陽公公從東方緩緩升起，金色的陽光（　　）在每棵樹葉上。', opts: ['灑落', '跌倒', '隱藏', '熄滅'], ans: 0, explain: '「灑落」形容陽光或雨點均勻分散地落下來。' },
+        { q: '這道數學應用題有點難度，我（　　）了很久才想出解法。', opts: ['思考', '睡眠', '玩耍', '忘記'], ans: 0, explain: '「思考」指深入地動腦筋想問題。' },
+        { q: '媽媽煮的玉米排骨湯（　　）撲鼻，讓我忍不住流口水。', opts: ['香氣', '臭味', '灰塵', '噪音'], ans: 0, explain: '「香氣撲鼻」形容香味濃郁，迎面而來。' },
+        { q: '同學們齊心協力，終於在比賽中獲得了優異的（　　）。', opts: ['成績', '失敗', '麻煩', '藉口'], ans: 0, explain: '「成績」指工作、學習或比賽所得到的成果。' },
+        { q: '我們要懂得（　　）別人的感受，不可以隨便取笑同學。', opts: ['尊重', '嘲笑', '忽視', '傷害'], ans: 0, explain: '「尊重」指敬重並顧及對方的尊嚴和感受。' },
+        { q: '大雨過後，天空出現了一道美麗的（　　），像一座七彩的橋。', opts: ['彩虹', '閃電', '烏雲', '濃霧'], ans: 0, explain: '雨過天晴後陽光折射水滴會出現七彩的「彩虹」。' },
+        { q: '這次參觀太空館讓我大開眼界，學到了許多（　　）的天文知識。', opts: ['豐富', '貧乏', '枯燥', '無聊'], ans: 0, explain: '「豐富」形容種類多、數量大、內容充實。' }
       ];
 
       const cnIdioms = [
@@ -2050,87 +2764,178 @@
         { q: '他打破了媽媽心愛的花瓶，心裏感到（　　　　），生怕被責罵。', opts: ['忐忑不安', '興高采烈', '洋洋得意', '心曠神怡'], ans: 0, explain: '「忐忑不安」形容心神不定、非常擔憂的樣子。' },
         { q: '看到魔術師把白鴿變不見了，觀眾們都看得（　　　　）。', opts: ['目瞪口呆', '垂頭喪氣', '無精打采', '依依不捨'], ans: 0, explain: '「目瞪口呆」形容因吃驚或意外而愣住的神態。' },
         { q: '小隊在接力賽中輸了，隊員們都（　　　　）地走回休息區。', opts: ['垂頭喪氣', '眉開眼笑', '神采飛揚', '手舞足蹈'], ans: 0, explain: '「垂頭喪氣」形容因失敗或不順利而情緒低落。' },
-        { q: '「春風輕輕地撫摸着我的臉龐，跟我說早安。」這句運用了甚麼修辭手法？', opts: ['擬人', '比喻', '誇張', '反問'], ans: 0, explain: '把「春風」當作人一樣會「撫摸」和「說早安」，是擬人法。' }
+        { q: '「春風輕輕地撫摸着我的臉龐，跟我說早安。」這句運用了甚麼修辭手法？', opts: ['擬人', '比喻', '誇張', '反問'], ans: 0, explain: '把「春風」當作人一樣會「撫摸」和「說早安」，是擬人法。' },
+        { q: '小朗拾到銀包後主動歸還失主，這種（　　　　）的精神值得表揚。', opts: ['拾金不昧', '畫蛇添足', '守株待兔', '井底之蛙'], ans: 0, explain: '「拾金不昧」形容撿到錢財不佔為己有，誠實歸還。' },
+        { q: '老師一走進課室，原本吵鬧的課室立刻變得（　　　　）。', opts: ['鴉雀無聲', '人山人海', '鑼鼓喧天', '車水馬龍'], ans: 0, explain: '「鴉雀無聲」形容環境極為安靜，一點聲音也沒有。' },
+        { q: '姐姐把房間打掃得（　　　　），連窗台都發亮了。', opts: ['一塵不染', '雜亂無章', '烏煙瘴氣', '滿目瘡痍'], ans: 0, explain: '「一塵不染」形容非常清潔乾淨，一點灰塵也沒有。' },
+        { q: '下課鈴一響，同學們（　　　　）地衝向操場玩遊戲。', opts: ['興高采烈', '愁眉苦臉', '垂頭喪氣', '膽戰心驚'], ans: 0, explain: '「興高采烈」形容非常興奮高興。' },
+        { q: '選出適當的量詞：公園裏開着一（　）又一（　）鮮豔的玫瑰花。', opts: ['朵', '條', '張', '匹'], ans: 0, explain: '形容花朵常用量詞「一朵花」。' },
+        { q: '選出適當的量詞：清澈的小河上停泊着一（　）小木船。', opts: ['艘', '輛', '架', '塊'], ans: 0, explain: '船隻常用量詞「一艘船」或「一隻小船」。' },
+        { q: '選出適當的量詞：爸爸送給我一（　）全新的故事書。', opts: ['套', '條', '盞', '粒'], ans: 0, explain: '成組的書可用「一套故事書」。' },
+        { q: '選出適當的量詞：元宵節的夜晚，門前掛着兩（　）紅通通的燈籠。', opts: ['盞', '支', '張', '頭'], ans: 0, explain: '燈籠和檯燈常用量詞「一盞燈籠」。' },
+        { q: '「公園裏的花朵有的紅，有的黃，有的紫，真是美極了！」這句運用了甚麼修辭手法？', opts: ['排比', '擬人', '比喻', '誇張'], ans: 0, explain: '連續用三個「有的……」結構相同、語氣一致的短語，屬於排比句。' },
+        { q: '「彎彎的月兒像一隻金色的小船掛在夜空。」這句運用了甚麼修辭手法？', opts: ['比喻', '反問', '排比', '擬人'], ans: 0, explain: '用「像」把彎月比作金色小船，是比喻。' },
+        { q: '「小鳥在樹枝上開心地唱着歌，歡迎早晨的到來。」這句運用了甚麼修辭手法？', opts: ['擬人', '比喻', '排比', '對偶'], ans: 0, explain: '把小鳥寫得像人一樣「開心地唱歌、歡迎早晨」，是擬人法。' },
+        { q: '「看到那麼多美食，我的口水流得像瀑布一樣！」這句運用了甚麼修辭手法？', opts: ['誇張', '排比', '反問', '擬人'], ans: 0, explain: '把口水誇大成「瀑布」來強調非常想吃，屬於誇張（亦含比喻意象，以誇大效果為主）。' },
+        { q: '放學時突然烏雲密布，下起了（　　　　），幸好同學借了我雨傘。', opts: ['傾盆大雨', '風和日麗', '天清氣朗', '春暖花開'], ans: 0, explain: '「傾盆大雨」形容雨勢極大，像從盆裏倒出來一樣。' },
+        { q: '中環的馬路上每天早上都（　　　　），非常繁忙。', opts: ['車水馬龍', '鴉雀無聲', '荒無人煙', '冷冷清清'], ans: 0, explain: '「車水馬龍」形容車馬來往不斷，非常熱鬧繁華。' },
+        { q: '這隻小狗被雨淋濕了，縮在角落裏（　　　　），十分可憐。', opts: ['瑟瑟發抖', '興高采烈', '洋洋得意', '神氣活現'], ans: 0, explain: '「瑟瑟發抖」形容因為寒冷或害怕而不停發抖。' },
+        { q: '小文非常喜歡看偵探小說，每次都讀得（　　　　）。', opts: ['津津有味', '索然無味', '心不在焉', '三心兩意'], ans: 0, explain: '「津津有味」形容讀書或做事非常有興趣。' },
+        { q: '我們做任何事都要專心，不可以（　　　　），否則一事無成。', opts: ['三心兩意', '全神貫注', '專心致志', '持之以恆'], ans: 0, explain: '「三心兩意」形容意志不堅定、不專心。' },
+        { q: '大掃除時大家忙得（　　　　），但看到整潔的課室都笑了。', opts: ['汗流浹背', '冰天雪地', '垂頭喪氣', '無所事事'], ans: 0, explain: '「汗流浹背」形容工作或運動非常辛勞，汗水流濕了背部。' },
+        { q: '站在太平山頂欣賞維多利亞港的夜景，令人感到（　　　　）。', opts: ['心曠神怡', '忐忑不安', '提心吊膽', '氣急敗壞'], ans: 0, explain: '「心曠神怡」形容心境開闊，精神愉快。' },
+        { q: '學習就像學踏單車，只要（　　　　），一定能夠成功。', opts: ['堅持不懈', '半途而廢', '自暴自棄', '虎頭蛇尾'], ans: 0, explain: '「堅持不懈」形容一直堅持努力，毫不鬆懈。' },
+        { q: '妹妹把這幅畫得已經很好了，你再亂添幾筆反而（　　　　）。', opts: ['畫蛇添足', '錦上添花', '十全十美', '一舉兩得'], ans: 0, explain: '「畫蛇添足」比喻做了多餘的事，不但無益反而弄壞了原本的好作品。' },
+        { q: '選出適當的量詞：桌子上放着一（　）香噴噴的清蒸魚。', opts: ['碟', '條', '杯', '座'], ans: 0, explain: '盛在碟子裏的菜餚常用「一碟菜／一碟清蒸魚」。' },
+        { q: '選出適當的量詞：大樹下有一（　）供遊人休息的木長椅。', opts: ['張', '根', '顆', '雙'], ans: 0, explain: '椅子、桌子、床常用量詞「一張」。' },
+        { q: '「難道我們不應該愛護大自然嗎？」這句運用了甚麼修辭手法？', opts: ['反問', '比喻', '擬人', '排比'], ans: 0, explain: '用疑問句式表達肯定意思（我們應該愛護大自然），是反問句。' },
+        { q: '這份功課的字跡（　　　　），老師給了小晴一個大紅星。', opts: ['端正整潔', '龍飛鳳舞', '潦草難辨', '東倒西歪'], ans: 0, explain: '「端正整潔」形容書寫工整乾淨。' }
       ];
 
       const cnReadSets = [
         [
           {
             passage: '秋天來了，天氣變得天清氣朗。星期六上午，小敏和家人一起到郊野公園遠足。沿途微風吹過，金黃色的樹葉沙沙作響，像在歡迎他們一樣。小敏在山頂俯瞰美麗的海景，感到心曠神怡。',
-            q: '【原文填充】請從短文中找出一個形容「天氣晴朗、空氣清新」的四字成語：',
-            type: 'text',
-            ans: '天清氣朗',
-            explain: '第一句「天氣變得天清氣朗」，注意「朗」字不要寫錯。'
+            q: '【原文填充】請從短文中找出一個形容「天氣晴朗、空氣清新」的四字成語：', type: 'text', ans: '天清氣朗', explain: '第一句「天氣變得天清氣朗」，注意「朗」字不要寫錯。'
           },
           {
             passage: '秋天來了，天氣變得天清氣朗。星期六上午，小敏和家人一起到郊野公園遠足。沿途微風吹過，金黃色的樹葉沙沙作響，像在歡迎他們一樣。小敏在山頂俯瞰美麗的海景，感到心曠神怡。',
-            q: '【原文填充】請從短文中找出形容樹葉發出聲音的四字詞語：',
-            type: 'text',
-            ans: '沙沙作響',
-            explain: '文中第三句「金黃色的樹葉沙沙作響」。'
+            q: '【原文填充】請從短文中找出形容樹葉發出聲音的四字詞語：', type: 'text', ans: '沙沙作響', explain: '文中第三句「金黃色的樹葉沙沙作響」。'
           },
           {
             passage: '秋天來了，天氣變得天清氣朗。星期六上午，小敏和家人一起到郊野公園遠足。沿途微風吹過，金黃色的樹葉沙沙作響，像在歡迎他們一樣。小敏在山頂俯瞰美麗的海景，感到心曠神怡。',
-            q: '小敏在山頂俯瞰海景時，心情是怎樣的？',
-            opts: ['心曠神怡', '忐忑不安', '垂頭喪氣', '氣急敗壞'],
-            ans: 0,
-            explain: '最後一句寫明「感到心曠神怡」。'
-          },
-          {
-            passage: '中秋夜，公園裏掛滿了五彩繽紛的燈籠。小朋友提着兔子燈籠，在草地上開心地追逐玩耍。大人們則坐在石凳上賞月、吃月餅，處處充滿歡笑聲。',
-            q: '【原文填充】請從短文中找出形容燈籠顏色非常鮮艷豐富的四字詞語：',
-            type: 'text',
-            ans: '五彩繽紛',
-            explain: '第一句「掛滿了五彩繽紛的燈籠」。'
-          },
-          {
-            passage: '中秋夜，公園裏掛滿了五彩繽紛的燈籠。小朋友提着兔子燈籠，在草地上開心地追逐玩耍。大人們則坐在石凳上賞月、吃月餅，處處充滿歡笑聲。',
-            q: '大人們在中秋夜坐在石凳上做甚麼？',
-            opts: ['賞月和吃月餅', '放風箏', '踢足球', '游泳'],
-            ans: 0,
-            explain: '文中最後一句「大人們則坐在石凳上賞月、吃月餅」。'
+            q: '小敏在山頂俯瞰海景時，心情是怎樣的？', opts: ['心曠神怡', '忐忑不安', '垂頭喪氣', '氣急敗壞'], ans: 0, explain: '最後一句寫明「感到心曠神怡」。'
           }
         ],
         [
           {
             passage: '星期日早上，海洋公園裏人山人海。小文最喜歡看海豚表演，海豚在水中靈活地跳躍，觀眾席上立刻響起雷鳴般的掌聲。小文看得眉開眼笑，拍手叫好。',
-            q: '【原文填充】請從短文中找出形容海洋公園裏遊客非常多的四字成語：',
-            type: 'text',
-            ans: '人山人海',
-            explain: '第一句「海洋公園裏人山人海」。'
+            q: '【原文填充】請從短文中找出形容海洋公園裏遊客非常多的四字成語：', type: 'text', ans: '人山人海', explain: '第一句「海洋公園裏人山人海」。'
           },
           {
             passage: '星期日早上，海洋公園裏人山人海。小文最喜歡看海豚表演，海豚在水中靈活地跳躍，觀眾席上立刻響起雷鳴般的掌聲。小文看得眉開眼笑，拍手叫好。',
-            q: '【原文填充】請從短文中找出形容小文非常高興的四字成語：',
-            type: 'text',
-            ans: '眉開眼笑',
-            explain: '文中最後一句「小文看得眉開眼笑」。'
+            q: '【原文填充】請從短文中找出形容小文非常高興的四字成語：', type: 'text', ans: '眉開眼笑', explain: '文中最後一句「小文看得眉開眼笑」。'
           },
           {
             passage: '星期日早上，海洋公園裏人山人海。小文最喜歡看海豚表演，海豚在水中靈活地跳躍，觀眾席上立刻響起雷鳴般的掌聲。小文看得眉開眼笑，拍手叫好。',
-            q: '海豚在水中做甚麼動作，令觀眾鼓掌？',
-            opts: ['靈活地跳躍', '躺在岸上睡覺', '躲在水底不動', '慢吞吞地走路'],
-            ans: 0,
-            explain: '文中第二句「海豚在水中靈活地跳躍」。'
+            q: '海豚在水中做甚麼動作，令觀眾鼓掌？', opts: ['靈活地跳躍', '躺在岸上睡覺', '躲在水底不動', '慢吞吞地走路'], ans: 0, explain: '文中第二句「海豚在水中靈活地跳躍」。'
+          }
+        ],
+        [
+          {
+            passage: '中秋夜，公園裏掛滿了五彩繽紛的燈籠。小朋友提着兔子燈籠，在草地上開心地追逐玩耍。大人們則坐在石凳上賞月、吃月餅，大家直到很晚才依依不捨地回家。',
+            q: '【原文填充】請從短文中找出形容燈籠顏色鮮艷豐富的四字詞語：', type: 'text', ans: '五彩繽紛', explain: '第一句「掛滿了五彩繽紛的燈籠」。'
+          },
+          {
+            passage: '中秋夜，公園裏掛滿了五彩繽紛的燈籠。小朋友提着兔子燈籠，在草地上開心地追逐玩耍。大人們則坐在石凳上賞月、吃月餅，大家直到很晚才依依不捨地回家。',
+            q: '【原文填充】請從短文中找出形容捨不得離開的四字成語：', type: 'text', ans: '依依不捨', explain: '最後一句「直到很晚才依依不捨地回家」。'
+          },
+          {
+            passage: '中秋夜，公園裏掛滿了五彩繽紛的燈籠。小朋友提着兔子燈籠，在草地上開心地追逐玩耍。大人們則坐在石凳上賞月、吃月餅，大家直到很晚才依依不捨地回家。',
+            q: '大人們在中秋夜坐在石凳上做甚麼？', opts: ['賞月和吃月餅', '放風箏', '踢足球', '游泳'], ans: 0, explain: '文中寫道「大人們則坐在石凳上賞月、吃月餅」。'
+          }
+        ],
+        [
+          {
+            passage: '下課鐘聲響了，同學們興高采烈地跑到操場上做運動。有的在跳繩，有的在踢足球，還有的在玩老鷹捉小雞，操場上頓時變得生氣勃勃。',
+            q: '【原文填充】請從短文中找出形容同學們非常快樂的四字成語：', type: 'text', ans: '興高采烈', explain: '第一句「同學們興高采烈地跑到操場上」。'
           },
           {
             passage: '下課鐘聲響了，同學們興高采烈地跑到操場上做運動。有的在跳繩，有的在踢足球，還有的在玩老鷹捉小雞，操場上頓時變得生氣勃勃。',
-            q: '【原文填充】請從短文中找出形容同學們情緒高漲、非常快樂的四字成語：',
-            type: 'text',
-            ans: '興高采烈',
-            explain: '第一句「同學們興高采烈地跑到操場上」。'
+            q: '【原文填充】請從短文中找出形容操場充滿活力的四字詞語：', type: 'text', ans: '生氣勃勃', explain: '最後一句「操場上頓時變得生氣勃勃」。'
           },
           {
             passage: '下課鐘聲響了，同學們興高采烈地跑到操場上做運動。有的在跳繩，有的在踢足球，還有的在玩老鷹捉小雞，操場上頓時變得生氣勃勃。',
-            q: '【原文填充】請從短文中找出形容操場充滿活力的四字詞語：',
-            type: 'text',
-            ans: '生氣勃勃',
-            explain: '文中最後一句「操場上頓時變得生氣勃勃」。'
+            q: '文中沒有提到同學們在操場上玩哪一項活動？', opts: ['打羽毛球', '跳繩', '踢足球', '老鷹捉小雞'], ans: 0, explain: '短文提及跳繩、踢足球和老鷹捉小雞，沒有提及打羽毛球。'
+          }
+        ],
+        [
+          {
+            passage: '放學時，天空突然烏雲密布，下起了傾盆大雨。小晴看見忘記帶傘的同學正焦急地站在校門前，便主動走上前邀請她共撐一把雨傘回家。同學十分感動，連聲道謝。',
+            q: '【原文填充】請從短文中找出形容雨勢非常大的四字成語：', type: 'text', ans: '傾盆大雨', explain: '第一句「下起了傾盆大雨」。'
+          },
+          {
+            passage: '放學時，天空突然烏雲密布，下起了傾盆大雨。小晴看見忘記帶傘的同學正焦急地站在校門前，便主動走上前邀請她共撐一把雨傘回家。同學十分感動，連聲道謝。',
+            q: '【原文填充】請從短文中找出形容天空佈滿黑雲的四字詞語：', type: 'text', ans: '烏雲密布', explain: '第一句「天空突然烏雲密布」。'
+          },
+          {
+            passage: '放學時，天空突然烏雲密布，下起了傾盆大雨。小晴看見忘記帶傘的同學正焦急地站在校門前，便主動走上前邀請她共撐一把雨傘回家。同學十分感動，連聲道謝。',
+            q: '小晴表現出甚麼值得學習的品格？', opts: ['樂於助人', '粗心大意', '自私自利', '驕傲自滿'], ans: 0, explain: '小晴主動與沒帶傘的同學共撐雨傘，是樂於助人的表現。'
+          }
+        ],
+        [
+          {
+            passage: '週末上午，我和爸爸來到圖書館看書。館裏鴉雀無聲，每個人都聚精會神地閱讀。我挑了一本關於恐龍的圖書，坐在窗邊看得津津有味，不知不覺就過了兩小時。',
+            q: '【原文填充】請從短文中找出形容圖書館非常安靜的四字成語：', type: 'text', ans: '鴉雀無聲', explain: '第二句「館裏鴉雀無聲」。'
+          },
+          {
+            passage: '週末上午，我和爸爸來到圖書館看書。館裏鴉雀無聲，每個人都聚精會神地閱讀。我挑了一本關於恐龍的圖書，坐在窗邊看得津津有味，不知不覺就過了兩小時。',
+            q: '【原文填充】請從短文中找出形容精神高度集中的四字成語：', type: 'text', ans: '聚精會神', explain: '第二句「每個人都聚精會神地閱讀」。'
+          },
+          {
+            passage: '週末上午，我和爸爸來到圖書館看書。館裏鴉雀無聲，每個人都聚精會神地閱讀。我挑了一本關於恐龍的圖書，坐在窗邊看得津津有味，不知不覺就過了兩小時。',
+            q: '作者在圖書館裏挑了一本關於甚麼的書？', opts: ['恐龍', '汽車', '烹飪', '足球'], ans: 0, explain: '第三句寫明「我挑了一本關於恐龍的圖書」。'
+          }
+        ],
+        [
+          {
+            passage: '大掃除那天，全家分工合作。爸爸擦窗戶，媽媽洗地板，我負責整理書架。雖然大家做到汗流浹背，但看到客廳變得一塵不染，每個人心裏都充滿成就感。',
+            q: '【原文填充】請從短文中找出形容勞動後滿身大汗的四字成語：', type: 'text', ans: '汗流浹背', explain: '第三句「雖然大家做到汗流浹背」。'
+          },
+          {
+            passage: '大掃除那天，全家分工合作。爸爸擦窗戶，媽媽洗地板，我負責整理書架。雖然大家做到汗流浹背，但看到客廳變得一塵不染，每個人心裏都充滿成就感。',
+            q: '【原文填充】請從短文中找出形容非常乾淨、沒有灰塵的四字成語：', type: 'text', ans: '一塵不染', explain: '第三句「看到客廳變得一塵不染」。'
+          },
+          {
+            passage: '大掃除那天，全家分工合作。爸爸擦窗戶，媽媽洗地板，我負責整理書架。雖然大家做到汗流浹背，但看到客廳變得一塵不染，每個人心裏都充滿成就感。',
+            q: '大掃除時，作者負責做甚麼工作？', opts: ['整理書架', '擦窗戶', '洗地板', '洗碗碟'], ans: 0, explain: '第二句寫道「我負責整理書架」。'
+          }
+        ],
+        [
+          {
+            passage: '小宇在陽台種下一顆向日葵種子，每天都小心翼翼地澆水。一個月後，花盆裏終於開出金黃色的大花朵，小宇喜出望外，連忙把花朵的成長過程畫進觀察日記裏。',
+            q: '【原文填充】請從短文中找出形容動作十分謹慎的四字成語：', type: 'text', ans: '小心翼翼', explain: '第一句「每天都小心翼翼地澆水」。'
+          },
+          {
+            passage: '小宇在陽台種下一顆向日葵種子，每天都小心翼翼地澆水。一個月後，花盆裏終於開出金黃色的大花朵，小宇喜出望外，連忙把花朵的成長過程畫進觀察日記裏。',
+            q: '【原文填充】請從短文中找出形容出乎意料地高興的四字成語：', type: 'text', ans: '喜出望外', explain: '第二句「小宇喜出望外」。'
+          },
+          {
+            passage: '小宇在陽台種下一顆向日葵種子，每天都小心翼翼地澆水。一個月後，花盆裏終於開出金黃色的大花朵，小宇喜出望外，連忙把花朵的成長過程畫進觀察日記裏。',
+            q: '小宇種出來的花是甚麼顏色的？', opts: ['金黃色', '粉紅色', '天藍色', '紫色'], ans: 0, explain: '文中寫道「開出金黃色的大花朵」。'
+          }
+        ],
+        [
+          {
+            passage: '端午節下午，海面上鑼鼓喧天，龍舟比賽開始了！健兒們齊心協力地划動木槳，龍舟像箭一樣向前飛馳。兩岸觀眾揮舞着小旗幟，歡呼聲此起彼落，熱鬧極了。',
+            q: '【原文填充】請從短文中找出形容大家同心合力的四字成語：', type: 'text', ans: '齊心協力', explain: '第二句「健兒們齊心協力地划動木槳」。'
+          },
+          {
+            passage: '端午節下午，海面上鑼鼓喧天，龍舟比賽開始了！健兒們齊心協力地划動木槳，龍舟像箭一樣向前飛馳。兩岸觀眾揮舞着小旗幟，歡呼聲此起彼落，熱鬧極了。',
+            q: '【原文填充】請從短文中找出形容鑼鼓聲音響亮熱鬧的四字成語：', type: 'text', ans: '鑼鼓喧天', explain: '第一句「海面上鑼鼓喧天」。'
+          },
+          {
+            passage: '端午節下午，海面上鑼鼓喧天，龍舟比賽開始了！健兒們齊心協力地划動木槳，龍舟像箭一樣向前飛馳。兩岸觀眾揮舞着小旗幟，歡呼聲此起彼落，熱鬧極了。',
+            q: '文中把向前飛馳的龍舟比喻成甚麼？', opts: ['箭', '小鳥', '火車', '白雲'], ans: 0, explain: '文中寫道「龍舟像箭一樣向前飛馳」。'
+          }
+        ],
+        [
+          {
+            passage: '春天來了，百花齊放，草地上蝴蝶翩翩起舞。小海在樹下聽到老師講解花朵授粉的原理後，這才恍然大悟，原來蜜蜂和蝴蝶都是植物的好幫手！',
+            q: '【原文填充】請從短文中找出形容蝴蝶輕快飛舞的四字成語：', type: 'text', ans: '翩翩起舞', explain: '第一句「草地上蝴蝶翩翩起舞」。'
+          },
+          {
+            passage: '春天來了，百花齊放，草地上蝴蝶翩翩起舞。小海在樹下聽到老師講解花朵授粉的原理後，這才恍然大悟，原來蜜蜂和蝴蝶都是植物的好幫手！',
+            q: '【原文填充】請從短文中找出形容一下子完全明白過來的四字成語：', type: 'text', ans: '恍然大悟', explain: '第二句「這才恍然大悟」。'
+          },
+          {
+            passage: '春天來了，百花齊放，草地上蝴蝶翩翩起舞。小海在樹下聽到老師講解花朵授粉的原理後，這才恍然大悟，原來蜜蜂和蝴蝶都是植物的好幫手！',
+            q: '小海明白了哪兩種昆蟲是植物授粉的好幫手？', opts: ['蜜蜂和蝴蝶', '螞蟻和蜘蛛', '蒼蠅和蚊子', '蜻蜓和甲蟲'], ans: 0, explain: '最後一句寫明「原來蜜蜂和蝴蝶都是植物的好幫手」。'
           }
         ]
       ];
 
-      /* ---------- 英文科 (4 關) ---------- */
+      /* ---------- 英文科 (4 關：擴大不重複題庫) ---------- */
       const enGrammar = [
         { q: 'Hailey ______ an email to her cousin Joyce every Sunday.', opts: ['write', 'writes', 'writing', 'is write'], ans: 1, explain: 'Hailey 是第三人稱單數，every Sunday 表示習慣，動詞加 s 用 writes。' },
         { q: '______ does Liam want to go to the farm? — Because he likes animals.', opts: ['Who', 'Where', 'Why', 'How old'], ans: 2, explain: '答句用 Because 回答原因，問句要用 Why。' },
@@ -2143,82 +2948,217 @@
         { q: 'We use a pair of ______ to eat noodles in Hong Kong.', opts: ['chopsticks', 'spoon', 'knife', 'fork'], ans: 0, explain: '一雙筷子是 a pair of chopsticks（必須用複數）。' },
         { q: 'Children\'s Day in Hong Kong is ______ April.', opts: ['on', 'at', 'in', 'to'], ans: 2, explain: '月份（April）前面必須配介詞 in。' },
         { q: '______ books are there in your school bag? — There are six books.', opts: ['How much', 'How many', 'How old', 'Who'], ans: 1, explain: 'books 是可數名詞複數，詢問數量用 How many。' },
-        { q: 'Listen! The birds ______ singing sweetly in the trees.', opts: ['is', 'am', 'are', 'does'], ans: 2, explain: 'Listen! 提示現在進行式，birds 是複數，用 are。' }
+        { q: 'Listen! The birds ______ singing sweetly in the trees.', opts: ['is', 'am', 'are', 'does'], ans: 2, explain: 'Listen! 提示現在進行式，birds 是複數，用 are。' },
+        { q: 'Tom ______ his teeth twice every day.', opts: ['brush', 'brushes', 'brushing', 'brushed'], ans: 1, explain: 'every day 是習慣動作，Tom 是第三人稱單數，sh 結尾加 es 用 brushes。' },
+        { q: '______ is this red schoolbag? — It is eighty dollars.', opts: ['How many', 'How much', 'How old', 'How tall'], ans: 1, explain: '詢問價錢（不可數概念）用 How much。' },
+        { q: 'My sister and I ______ cartoons last night.', opts: ['watch', 'watches', 'watched', 'watching'], ans: 2, explain: 'last night 是過去時間，規則動詞 watch 加 ed 變成 watched。' },
+        { q: 'Does Peter ______ playing football after school?', opts: ['like', 'likes', 'liked', 'liking'], ans: 0, explain: '助動詞 Does 後面必須接動詞原形 like。' },
+        { q: 'There ______ three mangoes and a banana in the basket.', opts: ['is', 'are', 'was', 'has'], ans: 1, explain: '就近名詞 three mangoes 是複數，所以用 There are。' },
+        { q: 'I have a cute cat. ______ tail is long and white.', opts: ['It', 'Its', 'It\'s', 'They'], ans: 1, explain: '「它的尾巴」要用所有格形容詞 Its（沒有撇號）。' },
+        { q: 'Christmas Day is ______ 25th December.', opts: ['in', 'on', 'at', 'by'], ans: 1, explain: '具體日期（25th December）前面用介詞 on。' },
+        { q: 'She ______ a glass of warm milk before bed every night.', opts: ['drink', 'drinks', 'drank', 'drinking'], ans: 1, explain: 'every night 是現在簡單式，She 是第三人稱單數，用 drinks。' },
+        { q: 'Be quiet! The baby ______ in the bedroom right now.', opts: ['sleep', 'sleeps', 'is sleeping', 'slept'], ans: 2, explain: 'Be quiet! 與 right now 提示正在進行，單數 baby 配 is sleeping。' },
+        { q: 'We ______ a picnic in Sai Kung last Sunday.', opts: ['have', 'has', 'had', 'having'], ans: 2, explain: 'last Sunday 是過去時間，have 的過去式是 had。' },
+        { q: 'Can you pass ______ the salt, please?', opts: ['I', 'my', 'me', 'mine'], ans: 2, explain: '動詞 pass 後面要用受格代名詞 me。' },
+        { q: 'Is there ______ orange juice left in the fridge?', opts: ['any', 'some', 'many', 'a'], ans: 0, explain: '疑問句中詢問「有沒有一些」通常用 any。' },
+        { q: 'An elephant is ______ than a rabbit.', opts: ['heavy', 'heavier', 'heaviest', 'more heavy'], ans: 1, explain: '有 than 表示比較級，heavy 去 y 加 ier 變成 heavier。' },
+        { q: '______ do you go to school? — I go to school by MTR.', opts: ['What', 'Where', 'How', 'When'], ans: 2, explain: '詢問交通方式（by MTR）用 How。' },
+        { q: 'You must ______ quiet in the public library.', opts: ['keep', 'keeps', 'keeping', 'kept'], ans: 0, explain: '情態動詞 must 後面必須用動詞原形 keep。' },
+        { q: 'My father ______ a newspaper on the sofa at the moment.', opts: ['read', 'reads', 'is reading', 'readed'], ans: 2, explain: 'at the moment 表示此刻正在進行，用 is reading。' },
+        { q: 'How many ______ can you see on the farm?', opts: ['sheep', 'sheeps', 'sheepes', 'a sheep'], ans: 0, explain: 'sheep（綿羊）單複數同形，不加 s。' },
+        { q: 'I would like ______ bowl of hot noodles, please.', opts: ['a', 'an', 'some', 'many'], ans: 0, explain: 'bowl 是以輔音音素開頭的可數單數名詞，用 a bowl of。' },
+        { q: 'Ken is good ______ drawing cartoons and comics.', opts: ['in', 'on', 'at', 'with'], ans: 2, explain: '固定搭配「擅長做某事」是 be good at + V-ing。' },
+        { q: 'Did you ______ your homework before dinner yesterday?', opts: ['finish', 'finishes', 'finished', 'finishing'], ans: 0, explain: '過去式助動詞 Did 後面必須接動詞原形 finish。' },
+        { q: 'The museum is open ______ 9:00 a.m. to 5:00 p.m.', opts: ['at', 'in', 'from', 'on'], ans: 2, explain: '固定搭配 from ... to ... 表示「從……到……」。' },
+        { q: 'Amy\'s hair is ______ than her little sister\'s hair.', opts: ['long', 'longer', 'longest', 'more long'], ans: 1, explain: '句中有 than，單音節形容詞 long 的比較級是 longer。' },
+        { q: 'We should not ______ rubbish on the beach.', opts: ['throw', 'throws', 'threw', 'throwing'], ans: 0, explain: 'should not 後面必須接動詞原形 throw。' },
+        { q: '______ is your favourite teacher? — Miss Wong is my favourite.', opts: ['What', 'Who', 'Which', 'Whose'], ans: 1, explain: '詢問「誰」用 Who。' },
+        { q: 'It is raining heavily, ______ please take an umbrella with you.', opts: ['but', 'because', 'so', 'or'], ans: 2, explain: '前因後果（下大雨，所以帶雨傘）用連接詞 so。' },
+        { q: 'He wanted to play outside, ______ it was too cold.', opts: ['and', 'but', 'so', 'because'], ans: 1, explain: '前後語意轉折（想出去玩，但太冷了）用 but。' },
+        { q: 'There are twelve ______ in a year.', opts: ['month', 'months', 'monthes', 'a month'], ans: 1, explain: 'twelve 後面接複數名詞 months。' },
+        { q: 'My grandparents live ______ Kowloon.', opts: ['on', 'at', 'in', 'under'], ans: 2, explain: '大地方／地區（Kowloon、Hong Kong）前面用介詞 in。' },
+        { q: 'Look at those ______! They are jumping in the pool.', opts: ['child', 'childs', 'children', 'childrens'], ans: 2, explain: 'child 的不規則複數是 children。' },
+        { q: 'My dog ______ very fast when it saw the ball yesterday.', opts: ['run', 'runs', 'ran', 'running'], ans: 2, explain: 'yesterday 是過去式，run 的不規則過去式是 ran。' },
+        { q: 'I have ______ umbrella in my school bag.', opts: ['a', 'an', 'the', 'two'], ans: 1, explain: 'umbrella 以元音音素 /ʌ/ 開頭，單數配不定冠詞 an。' },
+        { q: 'They ______ not at home last Friday evening.', opts: ['is', 'are', 'was', 'were'], ans: 3, explain: 'last Friday 是過去式，複數主語 They 配 were。' },
+        { q: 'Let\'s ______ a birthday card for Grandma together!', opts: ['make', 'makes', 'made', 'making'], ans: 0, explain: 'Let\'s 後面必須接動詞原形 make。' }
       ];
 
       const enReadingSets = [
         [
           {
             passage: 'Poster: Happy Farm Day Camp\nDate: 12th December (Saturday)\nTime: 9:30 a.m. – 4:00 p.m.\nActivities:\n10:00 a.m. Feed the cows and lambs\n11:30 a.m. Make a fruit salad\n2:00 p.m. Ride a horse (For children aged 8 or above)\nLunch: Pizza and apple juice',
-            q: 'When is the Happy Farm Day Camp?',
-            opts: ['On Friday', 'On Saturday', 'On Sunday', 'On Monday'],
-            ans: 1,
-            explain: '海報寫明 Date: 12th December (Saturday)。'
+            q: 'When is the Happy Farm Day Camp?', opts: ['On Friday', 'On Saturday', 'On Sunday', 'On Monday'], ans: 1, explain: '海報寫明 Date: 12th December (Saturday)。'
           },
           {
             passage: 'Poster: Happy Farm Day Camp\nDate: 12th December (Saturday)\nTime: 9:30 a.m. – 4:00 p.m.\nActivities:\n10:00 a.m. Feed the cows and lambs\n11:30 a.m. Make a fruit salad\n2:00 p.m. Ride a horse (For children aged 8 or above)\nLunch: Pizza and apple juice',
-            q: 'What time can children make a fruit salad?',
-            opts: ['At 9:30 a.m.', 'At 10:00 a.m.', 'At 11:30 a.m.', 'At 2:00 p.m.'],
-            ans: 2,
-            explain: '11:30 a.m. Make a fruit salad。'
+            q: 'What time can children make a fruit salad?', opts: ['At 9:30 a.m.', 'At 10:00 a.m.', 'At 11:30 a.m.', 'At 2:00 p.m.'], ans: 2, explain: '11:30 a.m. Make a fruit salad。'
           },
           {
             passage: 'Poster: Happy Farm Day Camp\nDate: 12th December (Saturday)\nTime: 9:30 a.m. – 4:00 p.m.\nActivities:\n10:00 a.m. Feed the cows and lambs\n11:30 a.m. Make a fruit salad\n2:00 p.m. Ride a horse (For children aged 8 or above)\nLunch: Pizza and apple juice',
-            q: 'Liam is five years old. Which activity can he NOT join?',
-            opts: ['Feed the cows', 'Feed the lambs', 'Make a fruit salad', 'Ride a horse'],
-            ans: 3,
-            explain: 'Ride a horse 註明 For children aged 8 or above（8歲或以上）。'
+            q: 'Liam is five years old. Which activity can he NOT join?', opts: ['Feed the cows', 'Feed the lambs', 'Make a fruit salad', 'Ride a horse'], ans: 3, explain: 'Ride a horse 註明 For children aged 8 or above（8歲或以上）。'
           },
           {
             passage: 'Poster: Happy Farm Day Camp\nDate: 12th December (Saturday)\nTime: 9:30 a.m. – 4:00 p.m.\nActivities:\n10:00 a.m. Feed the cows and lambs\n11:30 a.m. Make a fruit salad\n2:00 p.m. Ride a horse (For children aged 8 or above)\nLunch: Pizza and apple juice',
-            q: 'What do children have for lunch at the camp?',
-            opts: ['Noodles and tea', 'Pizza and apple juice', 'Rice and soup', 'Sandwiches and milk'],
-            ans: 1,
-            explain: '海報最後一行 Lunch: Pizza and apple juice。'
+            q: 'What do children have for lunch at the camp?', opts: ['Noodles and tea', 'Pizza and apple juice', 'Rice and soup', 'Sandwiches and milk'], ans: 1, explain: '海報最後一行 Lunch: Pizza and apple juice。'
           },
           {
             passage: 'Poster: Happy Farm Day Camp\nDate: 12th December (Saturday)\nTime: 9:30 a.m. – 4:00 p.m.\nActivities:\n10:00 a.m. Feed the cows and lambs\n11:30 a.m. Make a fruit salad\n2:00 p.m. Ride a horse (For children aged 8 or above)\nLunch: Pizza and apple juice',
-            q: 'What animals can children feed at 10:00 a.m.?',
-            opts: ['Horses and pigs', 'Cows and lambs', 'Ducks and hens', 'Cats and dogs'],
-            ans: 1,
-            explain: '10:00 a.m. Feed the cows and lambs。'
+            q: 'What animals can children feed at 10:00 a.m.?', opts: ['Horses and pigs', 'Cows and lambs', 'Ducks and hens', 'Cats and dogs'], ans: 1, explain: '10:00 a.m. Feed the cows and lambs。'
           }
         ],
         [
           {
             passage: 'Notice: School Picnic Day\nDate: 20th November (Friday)\nPlace: Sai Kung Country Park\nGathering Time: 8:15 a.m. at the school hall\nThings to bring: A water bottle, a cap, lunch box and tissues\n* Do not bring mobile phones or electronic games.',
-            q: 'Where will the students go for the School Picnic Day?',
-            opts: ['Ocean Park', 'Sai Kung Country Park', 'Hong Kong Zoo', 'Science Museum'],
-            ans: 1,
-            explain: '通告寫明 Place: Sai Kung Country Park。'
+            q: 'Where will the students go for the School Picnic Day?', opts: ['Ocean Park', 'Sai Kung Country Park', 'Hong Kong Zoo', 'Science Museum'], ans: 1, explain: '通告寫明 Place: Sai Kung Country Park。'
           },
           {
             passage: 'Notice: School Picnic Day\nDate: 20th November (Friday)\nPlace: Sai Kung Country Park\nGathering Time: 8:15 a.m. at the school hall\nThings to bring: A water bottle, a cap, lunch box and tissues\n* Do not bring mobile phones or electronic games.',
-            q: 'Where should students gather at 8:15 a.m.?',
-            opts: ['At the bus stop', 'At the school hall', 'At the park gate', 'In the library'],
-            ans: 1,
-            explain: 'Gathering Time: 8:15 a.m. at the school hall。'
+            q: 'Where should students gather at 8:15 a.m.?', opts: ['At the bus stop', 'At the school hall', 'At the park gate', 'In the library'], ans: 1, explain: 'Gathering Time: 8:15 a.m. at the school hall。'
           },
           {
             passage: 'Notice: School Picnic Day\nDate: 20th November (Friday)\nPlace: Sai Kung Country Park\nGathering Time: 8:15 a.m. at the school hall\nThings to bring: A water bottle, a cap, lunch box and tissues\n* Do not bring mobile phones or electronic games.',
-            q: 'Which of the following can students NOT bring?',
-            opts: ['A water bottle', 'A cap', 'Electronic games', 'Tissues'],
-            ans: 2,
-            explain: '通告註明 Do not bring mobile phones or electronic games。'
+            q: 'Which of the following can students NOT bring?', opts: ['A water bottle', 'A cap', 'Electronic games', 'Tissues'], ans: 2, explain: '通告註明 Do not bring mobile phones or electronic games。'
           },
           {
             passage: 'Notice: School Picnic Day\nDate: 20th November (Friday)\nPlace: Sai Kung Country Park\nGathering Time: 8:15 a.m. at the school hall\nThings to bring: A water bottle, a cap, lunch box and tissues\n* Do not bring mobile phones or electronic games.',
-            q: 'What day of the week is the School Picnic Day?',
-            opts: ['Monday', 'Wednesday', 'Friday', 'Saturday'],
-            ans: 2,
-            explain: 'Date: 20th November (Friday)。'
+            q: 'What day of the week is the School Picnic Day?', opts: ['Monday', 'Wednesday', 'Friday', 'Saturday'], ans: 2, explain: 'Date: 20th November (Friday)。'
           },
           {
             passage: 'Notice: School Picnic Day\nDate: 20th November (Friday)\nPlace: Sai Kung Country Park\nGathering Time: 8:15 a.m. at the school hall\nThings to bring: A water bottle, a cap, lunch box and tissues\n* Do not bring mobile phones or electronic games.',
-            q: 'What should students bring for lunch?',
-            opts: ['A lunch box', 'A cooking pot', 'Raw meat', 'Ice cream'],
-            ans: 0,
-            explain: 'Things to bring 列出 lunch box。'
+            q: 'What should students bring for lunch?', opts: ['A lunch box', 'A cooking pot', 'Raw meat', 'Ice cream'], ans: 0, explain: 'Things to bring 列出 lunch box。'
+          }
+        ],
+        [
+          {
+            passage: 'Poster: Star Book Fair\nDate: 5th – 7th March (Fri to Sun)\nVenue: School Playground\nOpening Hours: 10:00 a.m. – 5:30 p.m.\nSpecial Offer: Buy 2 storybooks and get 1 bookmark free!\nStorytelling Corner: 2:30 p.m. every day (Hosted by Miss Lam)',
+            q: 'How many days does the Star Book Fair last?', opts: ['Two days', 'Three days', 'Four days', 'Five days'], ans: 1, explain: '5th, 6th, 7th March（星期五至星期日）共三天。'
+          },
+          {
+            passage: 'Poster: Star Book Fair\nDate: 5th – 7th March (Fri to Sun)\nVenue: School Playground\nOpening Hours: 10:00 a.m. – 5:30 p.m.\nSpecial Offer: Buy 2 storybooks and get 1 bookmark free!\nStorytelling Corner: 2:30 p.m. every day (Hosted by Miss Lam)',
+            q: 'Where is the Star Book Fair held?', opts: ['In the school hall', 'In the library', 'At the school playground', 'In Room 3A'], ans: 2, explain: 'Venue: School Playground。'
+          },
+          {
+            passage: 'Poster: Star Book Fair\nDate: 5th – 7th March (Fri to Sun)\nVenue: School Playground\nOpening Hours: 10:00 a.m. – 5:30 p.m.\nSpecial Offer: Buy 2 storybooks and get 1 bookmark free!\nStorytelling Corner: 2:30 p.m. every day (Hosted by Miss Lam)',
+            q: 'If Leo buys 2 storybooks, what can he get for free?', opts: ['A comic book', 'A pencil', 'A bookmark', 'A notebook'], ans: 2, explain: 'Special Offer: Buy 2 storybooks and get 1 bookmark free!'
+          },
+          {
+            passage: 'Poster: Star Book Fair\nDate: 5th – 7th March (Fri to Sun)\nVenue: School Playground\nOpening Hours: 10:00 a.m. – 5:30 p.m.\nSpecial Offer: Buy 2 storybooks and get 1 bookmark free!\nStorytelling Corner: 2:30 p.m. every day (Hosted by Miss Lam)',
+            q: 'Who hosts the Storytelling Corner?', opts: ['Mr Chan', 'Miss Lam', 'Miss Wong', 'Mr Lee'], ans: 1, explain: 'Storytelling Corner 註明 Hosted by Miss Lam。'
+          },
+          {
+            passage: 'Poster: Star Book Fair\nDate: 5th – 7th March (Fri to Sun)\nVenue: School Playground\nOpening Hours: 10:00 a.m. – 5:30 p.m.\nSpecial Offer: Buy 2 storybooks and get 1 bookmark free!\nStorytelling Corner: 2:30 p.m. every day (Hosted by Miss Lam)',
+            q: 'What time does the Book Fair close?', opts: ['At 2:30 p.m.', 'At 4:00 p.m.', 'At 5:30 p.m.', 'At 6:00 p.m.'], ans: 2, explain: 'Opening Hours: 10:00 a.m. – 5:30 p.m.。'
+          }
+        ],
+        [
+          {
+            passage: 'Hong Kong Science Club — Weekend Workshop\nTopic: Build Your Own Mini Windmill\nDate: 18th May (Saturday)\nTime: 1:30 p.m. – 3:30 p.m.\nFee: $40 (Free for club members)\nNote: All scissors and glue will be provided. Please bring a plastic bottle.',
+            q: 'What will children make in the workshop?', opts: ['A paper plane', 'A mini windmill', 'A toy robot', 'A wooden boat'], ans: 1, explain: 'Topic: Build Your Own Mini Windmill。'
+          },
+          {
+            passage: 'Hong Kong Science Club — Weekend Workshop\nTopic: Build Your Own Mini Windmill\nDate: 18th May (Saturday)\nTime: 1:30 p.m. – 3:30 p.m.\nFee: $40 (Free for club members)\nNote: All scissors and glue will be provided. Please bring a plastic bottle.',
+            q: 'How long is the workshop?', opts: ['One hour', 'Two hours', 'Three hours', 'Four hours'], ans: 1, explain: '1:30 p.m. 到 3:30 p.m. 共兩小時（Two hours）。'
+          },
+          {
+            passage: 'Hong Kong Science Club — Weekend Workshop\nTopic: Build Your Own Mini Windmill\nDate: 18th May (Saturday)\nTime: 1:30 p.m. – 3:30 p.m.\nFee: $40 (Free for club members)\nNote: All scissors and glue will be provided. Please bring a plastic bottle.',
+            q: 'May is a club member. How much does she need to pay?', opts: ['$0 (Free)', '$20', '$40', '$80'], ans: 0, explain: 'Fee 寫明 Free for club members（會員免費）。'
+          },
+          {
+            passage: 'Hong Kong Science Club — Weekend Workshop\nTopic: Build Your Own Mini Windmill\nDate: 18th May (Saturday)\nTime: 1:30 p.m. – 3:30 p.m.\nFee: $40 (Free for club members)\nNote: All scissors and glue will be provided. Please bring a plastic bottle.',
+            q: 'What must participants bring by themselves?', opts: ['Scissors', 'Glue', 'A plastic bottle', 'Colour pencils'], ans: 2, explain: 'Note: Please bring a plastic bottle。'
+          },
+          {
+            passage: 'Hong Kong Science Club — Weekend Workshop\nTopic: Build Your Own Mini Windmill\nDate: 18th May (Saturday)\nTime: 1:30 p.m. – 3:30 p.m.\nFee: $40 (Free for club members)\nNote: All scissors and glue will be provided. Please bring a plastic bottle.',
+            q: 'In which month is the workshop held?', opts: ['March', 'April', 'May', 'June'], ans: 2, explain: 'Date: 18th May (Saturday)。'
+          }
+        ],
+        [
+          {
+            passage: 'Sunny Public Library — Rules for Young Readers\nOpening Hours: Tuesday – Sunday, 9:00 a.m. – 7:00 p.m. (Closed on Mondays)\n1. Keep quiet and walk slowly.\n2. No eating or drinking inside the library.\n3. You can borrow up to 6 books for 14 days.\n4. Return books on time or pay $1.50 per day for late books.',
+            q: 'On which day is Sunny Public Library closed?', opts: ['Monday', 'Tuesday', 'Saturday', 'Sunday'], ans: 0, explain: '括號註明 Closed on Mondays（逢星期一休館）。'
+          },
+          {
+            passage: 'Sunny Public Library — Rules for Young Readers\nOpening Hours: Tuesday – Sunday, 9:00 a.m. – 7:00 p.m. (Closed on Mondays)\n1. Keep quiet and walk slowly.\n2. No eating or drinking inside the library.\n3. You can borrow up to 6 books for 14 days.\n4. Return books on time or pay $1.50 per day for late books.',
+            q: 'How many books can a reader borrow at one time?', opts: ['Up to 3 books', 'Up to 6 books', 'Up to 10 books', 'Up to 14 books'], ans: 1, explain: 'Rule 3: You can borrow up to 6 books for 14 days。'
+          },
+          {
+            passage: 'Sunny Public Library — Rules for Young Readers\nOpening Hours: Tuesday – Sunday, 9:00 a.m. – 7:00 p.m. (Closed on Mondays)\n1. Keep quiet and walk slowly.\n2. No eating or drinking inside the library.\n3. You can borrow up to 6 books for 14 days.\n4. Return books on time or pay $1.50 per day for late books.',
+            q: 'How long can you keep a borrowed book?', opts: ['7 days', '10 days', '14 days', '30 days'], ans: 2, explain: 'Rule 3 寫明 for 14 days（兩星期）。'
+          },
+          {
+            passage: 'Sunny Public Library — Rules for Young Readers\nOpening Hours: Tuesday – Sunday, 9:00 a.m. – 7:00 p.m. (Closed on Mondays)\n1. Keep quiet and walk slowly.\n2. No eating or drinking inside the library.\n3. You can borrow up to 6 books for 14 days.\n4. Return books on time or pay $1.50 per day for late books.',
+            q: 'Which action is NOT allowed inside the library?', opts: ['Walking slowly', 'Reading quietly', 'Eating snacks', 'Borrowing storybooks'], ans: 2, explain: 'Rule 2: No eating or drinking inside the library。'
+          },
+          {
+            passage: 'Sunny Public Library — Rules for Young Readers\nOpening Hours: Tuesday – Sunday, 9:00 a.m. – 7:00 p.m. (Closed on Mondays)\n1. Keep quiet and walk slowly.\n2. No eating or drinking inside the library.\n3. You can borrow up to 6 books for 14 days.\n4. Return books on time or pay $1.50 per day for late books.',
+            q: 'What happens if you return a book 2 days late?', opts: ['You pay $1.50', 'You pay $3.00', 'You get a free bookmark', 'Nothing happens'], ans: 1, explain: '遲還每日 $1.50，兩日需付 $1.50 × 2 = $3.00。'
+          }
+        ],
+        [
+          {
+            passage: 'Notice: School Sports Day\nDate: 28th February (Wednesday)\nVenue: Wan Chai Sports Ground\nEvents:\n9:00 a.m. 60m Running Race (P1–P3)\n10:30 a.m. Beanbag Throw (P3–P4)\n1:45 p.m. 4x100m Class Relay\nDress Code: PE uniform and white sports shoes. Remember to bring a towel!',
+            q: 'Where will the School Sports Day take place?', opts: ['Victoria Park', 'Wan Chai Sports Ground', 'Sha Tin Park', 'School Roof'], ans: 1, explain: 'Venue: Wan Chai Sports Ground。'
+          },
+          {
+            passage: 'Notice: School Sports Day\nDate: 28th February (Wednesday)\nVenue: Wan Chai Sports Ground\nEvents:\n9:00 a.m. 60m Running Race (P1–P3)\n10:30 a.m. Beanbag Throw (P3–P4)\n1:45 p.m. 4x100m Class Relay\nDress Code: PE uniform and white sports shoes. Remember to bring a towel!',
+            q: 'Which event starts at 10:30 a.m.?', opts: ['60m Running Race', 'Beanbag Throw', '4x100m Class Relay', 'Long Jump'], ans: 1, explain: '10:30 a.m. Beanbag Throw (P3–P4)。'
+          },
+          {
+            passage: 'Notice: School Sports Day\nDate: 28th February (Wednesday)\nVenue: Wan Chai Sports Ground\nEvents:\n9:00 a.m. 60m Running Race (P1–P3)\n10:30 a.m. Beanbag Throw (P3–P4)\n1:45 p.m. 4x100m Class Relay\nDress Code: PE uniform and white sports shoes. Remember to bring a towel!',
+            q: 'What colour sports shoes should students wear?', opts: ['Black', 'Blue', 'White', 'Red'], ans: 2, explain: 'Dress Code: PE uniform and white sports shoes。'
+          },
+          {
+            passage: 'Notice: School Sports Day\nDate: 28th February (Wednesday)\nVenue: Wan Chai Sports Ground\nEvents:\n9:00 a.m. 60m Running Race (P1–P3)\n10:30 a.m. Beanbag Throw (P3–P4)\n1:45 p.m. 4x100m Class Relay\nDress Code: PE uniform and white sports shoes. Remember to bring a towel!',
+            q: 'Can a Primary 3 student join the 60m Running Race?', opts: ['Yes, it is for P1–P3', 'No, only for P5–P6', 'No, only for teachers', 'Only on Fridays'], ans: 0, explain: '60m Running Race 註明 (P1–P3)，小三學生可以參加。'
+          },
+          {
+            passage: 'Notice: School Sports Day\nDate: 28th February (Wednesday)\nVenue: Wan Chai Sports Ground\nEvents:\n9:00 a.m. 60m Running Race (P1–P3)\n10:30 a.m. Beanbag Throw (P3–P4)\n1:45 p.m. 4x100m Class Relay\nDress Code: PE uniform and white sports shoes. Remember to bring a towel!',
+            q: 'What time does the 4x100m Class Relay begin?', opts: ['9:00 a.m.', '10:30 a.m.', '1:45 p.m.', '3:30 p.m.'], ans: 2, explain: '1:45 p.m. 4x100m Class Relay。'
+          }
+        ],
+        [
+          {
+            passage: 'Yummy Bakery — Weekend Menu\nEgg Tart .................... $8 each\nPineapple Bun ............... $10 each\nStrawberry Cake Slice ....... $24 each\nFresh Milk .................. $12 per carton\n* Morning Combo (8:00 a.m. – 11:00 a.m.): 1 Pineapple Bun + 1 Fresh Milk = $18 only!',
+            q: 'How much is one Egg Tart?', opts: ['$8', '$10', '$12', '$18'], ans: 0, explain: 'Menu 第一行 Egg Tart $8 each。'
+          },
+          {
+            passage: 'Yummy Bakery — Weekend Menu\nEgg Tart .................... $8 each\nPineapple Bun ............... $10 each\nStrawberry Cake Slice ....... $24 each\nFresh Milk .................. $12 per carton\n* Morning Combo (8:00 a.m. – 11:00 a.m.): 1 Pineapple Bun + 1 Fresh Milk = $18 only!',
+            q: 'Which item is the most expensive on the menu?', opts: ['Egg Tart', 'Pineapple Bun', 'Strawberry Cake Slice', 'Fresh Milk'], ans: 2, explain: 'Strawberry Cake Slice 售 $24，是單品中最貴。'
+          },
+          {
+            passage: 'Yummy Bakery — Weekend Menu\nEgg Tart .................... $8 each\nPineapple Bun ............... $10 each\nStrawberry Cake Slice ....... $24 each\nFresh Milk .................. $12 per carton\n* Morning Combo (8:00 a.m. – 11:00 a.m.): 1 Pineapple Bun + 1 Fresh Milk = $18 only!',
+            q: 'When can you buy the Morning Combo?', opts: ['From 8:00 a.m. to 11:00 a.m.', 'From 12:00 noon to 2:00 p.m.', 'From 3:00 p.m. to 6:00 p.m.', 'All night long'], ans: 0, explain: 'Morning Combo (8:00 a.m. – 11:00 a.m.)。'
+          },
+          {
+            passage: 'Yummy Bakery — Weekend Menu\nEgg Tart .................... $8 each\nPineapple Bun ............... $10 each\nStrawberry Cake Slice ....... $24 each\nFresh Milk .................. $12 per carton\n* Morning Combo (8:00 a.m. – 11:00 a.m.): 1 Pineapple Bun + 1 Fresh Milk = $18 only!',
+            q: 'How much do you save by buying the Morning Combo instead of buying both items separately?', opts: ['$2', '$4', '$6', '$8'], ans: 1, explain: '分開買是 $10 + $12 = $22，套餐 $18，節省 $22 - $18 = $4。'
+          },
+          {
+            passage: 'Yummy Bakery — Weekend Menu\nEgg Tart .................... $8 each\nPineapple Bun ............... $10 each\nStrawberry Cake Slice ....... $24 each\nFresh Milk .................. $12 per carton\n* Morning Combo (8:00 a.m. – 11:00 a.m.): 1 Pineapple Bun + 1 Fresh Milk = $18 only!',
+            q: 'What comes in the Morning Combo?', opts: ['1 Egg Tart and Fresh Milk', '1 Pineapple Bun and Fresh Milk', '2 Egg Tarts and Cake', '2 Pineapple Buns'], ans: 1, explain: '套餐包含 1 Pineapple Bun + 1 Fresh Milk。'
+          }
+        ],
+        [
+          {
+            passage: 'Poster: Green Earth Drawing Contest\nTheme: Save Water and Protect Trees\nWho can join: Primary 1 to Primary 6 students\nPaper Size: A3 drawing paper only\nClosing Date: 15th October (Submit to Art Room 204)\nPrizes: Champion wins a $300 book coupon and a gold medal!',
+            q: 'What is the theme of the drawing contest?', opts: ['My Dream Space Rocket', 'Save Water and Protect Trees', 'Cute Zoo Animals', 'Mid-Autumn Lanterns'], ans: 1, explain: 'Theme: Save Water and Protect Trees。'
+          },
+          {
+            passage: 'Poster: Green Earth Drawing Contest\nTheme: Save Water and Protect Trees\nWho can join: Primary 1 to Primary 6 students\nPaper Size: A3 drawing paper only\nClosing Date: 15th October (Submit to Art Room 204)\nPrizes: Champion wins a $300 book coupon and a gold medal!',
+            q: 'What size of drawing paper must students use?', opts: ['A5', 'A4', 'A3', 'A2'], ans: 2, explain: 'Paper Size: A3 drawing paper only。'
+          },
+          {
+            passage: 'Poster: Green Earth Drawing Contest\nTheme: Save Water and Protect Trees\nWho can join: Primary 1 to Primary 6 students\nPaper Size: A3 drawing paper only\nClosing Date: 15th October (Submit to Art Room 204)\nPrizes: Champion wins a $300 book coupon and a gold medal!',
+            q: 'Where should students hand in their drawings?', opts: ['School Office', 'Library', 'Art Room 204', 'Music Room 102'], ans: 2, explain: 'Submit to Art Room 204。'
+          },
+          {
+            passage: 'Poster: Green Earth Drawing Contest\nTheme: Save Water and Protect Trees\nWho can join: Primary 1 to Primary 6 students\nPaper Size: A3 drawing paper only\nClosing Date: 15th October (Submit to Art Room 204)\nPrizes: Champion wins a $300 book coupon and a gold medal!',
+            q: 'What is the deadline for submitting drawings?', opts: ['1st October', '15th October', '30th October', '15th November'], ans: 1, explain: 'Closing Date: 15th October。'
+          },
+          {
+            passage: 'Poster: Green Earth Drawing Contest\nTheme: Save Water and Protect Trees\nWho can join: Primary 1 to Primary 6 students\nPaper Size: A3 drawing paper only\nClosing Date: 15th October (Submit to Art Room 204)\nPrizes: Champion wins a $300 book coupon and a gold medal!',
+            q: 'What will the Champion win?', opts: ['A toy car and a trophy', 'A $300 book coupon and a gold medal', 'Two movie tickets', 'A new bicycle'], ans: 1, explain: 'Prizes: Champion wins a $300 book coupon and a gold medal!'
           }
         ]
       ];
@@ -2235,23 +3175,48 @@
         { emoji: '🍽️', word: 'plate', zh: '碟子' },
         { emoji: '🥞', word: 'pancakes', zh: '班戟' },
         { emoji: '🥪', word: 'sandwich', zh: '三文治' },
-        { emoji: '🍳', word: 'fried egg', zh: '煎蛋' }
+        { emoji: '🍳', word: 'fried egg', zh: '煎蛋' },
+        { emoji: '🍓', word: 'strawberry', zh: '士多啤梨' },
+        { emoji: '🍉', word: 'watermelon', zh: '西瓜' },
+        { emoji: '🍍', word: 'pineapple', zh: '菠蘿' },
+        { emoji: '🥕', word: 'carrot', zh: '紅蘿蔔' },
+        { emoji: '🍅', word: 'tomato', zh: '番茄' },
+        { emoji: '🥦', word: 'broccoli', zh: '西蘭花' },
+        { emoji: '🧀', word: 'cheese', zh: '芝士' },
+        { emoji: '🍞', word: 'bread', zh: '麵包' },
+        { emoji: '🎂', word: 'birthday cake', zh: '生日蛋糕' },
+        { emoji: '🧃', word: 'orange juice', zh: '橙汁' },
+        { emoji: '🎒', word: 'school bag', zh: '書包' },
+        { emoji: '✏️', word: 'pencil', zh: '鉛筆' },
+        { emoji: '📏', word: 'ruler', zh: '間尺' },
+        { emoji: '📚', word: 'library', zh: '圖書館' },
+        { emoji: '🏫', word: 'playground', zh: '操場' },
+        { emoji: '🚌', word: 'school bus', zh: '校巴' },
+        { emoji: '🚆', word: 'train', zh: '火車' },
+        { emoji: '⛴️', word: 'ferry', zh: '渡輪' },
+        { emoji: '☂️', word: 'umbrella', zh: '雨傘' },
+        { emoji: '🌈', word: 'rainbow', zh: '彩虹' },
+        { emoji: '🐬', word: 'dolphin', zh: '海豚' },
+        { emoji: '🐼', word: 'panda', zh: '熊貓' },
+        { emoji: '🦋', word: 'butterfly', zh: '蝴蝶' },
+        { emoji: '🌻', word: 'sunflower', zh: '向日葵' }
       ];
-
-      /* 修復原檔語法中斷與重複宣告錯誤 */
-      const pickedFoods = pickUnique(foodItems, 3, seed + 33);
-      const enFoodQs = pickedFoods.map((item) => ({
-        q: `Look at the picture and listen: ${item.emoji} (${item.zh}). Spell the English word(s):`,
-        type: 'text',
-        isEnglishText: true,
-        ans: item.word,
-        speakWord: item.word,
-        explain: `${item.emoji}（${item.zh}）的正確英文串法是 "${item.word}"。`
-      }));
 
       const emailPassage = `To: joyce.236@gmail.com\nFrom: hailey_w@gmail.com\n\nDear Joyce,\nNext Saturday is my brother Liam's birthday. It's his sixth birthday. He wants to go to the farm.\nLiam wants to go to the farm because he likes animals. He wants to feed the cows and the lambs. He likes the lambs best because they are cute. We can learn how to make a fruit salad too. Yeah! I want to ride a horse, but Liam doesn't want to. He thinks horses are big and scary.\n\nLove,\nHailey`;
 
       const diaryPassage = `Sunday, 15th November (Sunny)\nToday is my grandmother's birthday. My parents and I went to a Chinese restaurant in Tsim Sha Tsui for dim sum. My grandmother likes steamed shrimp dumplings and mango pudding best. After lunch, I gave her a handmade birthday card. She smiled happily and gave me a big hug!`;
+
+      const zooPassage = `To: benny_c@gmail.com\nFrom: oscar_l@gmail.com\n\nDear Benny,\nYesterday my family visited Hong Kong Zoological and Botanical Gardens. We arrived at ten o'clock in the morning by bus. I saw colourful parrots, playful monkeys and big tortoises. My favourite animals were the monkeys because they climbed the trees very fast. Next month, I want to visit the Science Museum with you!\n\nBest wishes,\nOscar`;
+
+      const rainyDiaryPassage = `Thursday, 4th April (Rainy)\nIt rained heavily after school today. I forgot to bring my umbrella, so I felt very worried at the school gate. Luckily, my classmate Kelly shared her yellow umbrella with me. We walked slowly to the MTR station together. I thanked Kelly warmly because she is such a kind friend.`;
+
+      const bakingPassage = `Saturday, 19th October (Cloudy)\nThis afternoon, I helped my father bake chocolate cookies in the kitchen. First, we mixed flour, butter, sugar and eggs in a large bowl. Next, we shaped the dough into cute stars and baked them in the oven for fifteen minutes. The cookies smelled wonderful and tasted sweet and crunchy!`;
+
+      const beachPassage = `Sunday, 8th September (Sunny and Hot)\nOur class joined a beach clean-up day at Repulse Bay this morning. We wore white gloves and carried big green rubbish bags. In two hours, we picked up many plastic bottles and snack wrappers from the sand. Although we were tired, we felt proud to keep the ocean clean.`;
+
+      const libraryStoryPassage = `Every Friday afternoon, Emma goes to Sha Tin Public Library with her little brother Sam. Emma likes reading adventure storybooks, while Sam enjoys colourful picture books about dinosaurs. They always sit quietly near the big window and read for one hour before going home for dinner.`;
+
+      const sportsLetterPassage = `Dear Auntie Mary,\nYesterday was our School Sports Day! I joined the 100m running race. At first, I felt a little nervous, but my classmates cheered loudly for me. I ran as fast as I could and won the silver medal! My parents took many photos and treated me to strawberry ice cream after the race.\n\nLove,\nChloe`;
 
       const enLongSets = [
         [
@@ -2273,23 +3238,7 @@
           },
           {
             passage: emailPassage,
-            q: '3. Read line 5. What does the word \'they\' refer to?',
-            type: 'en-long',
-            rules: { must: ['lambs'], forbid: ['best'] },
-            sample: '\'They\' refers to the lambs.',
-            explain: '代名詞 "they" 指代前文的複數名詞 the lambs，不要把後面的 best 抄進去。'
-          },
-          {
-            passage: emailPassage,
-            q: '4. How does Hailey feel about learning to make a fruit salad?',
-            type: 'en-long',
-            rules: { mustAny: ['happy', 'excited', 'glad'], must: ['fruit salad'], forbid: [], properNouns: ['Hailey'] },
-            sample: 'She feels happy about learning to make a fruit salad.',
-            explain: '文中寫 "We can learn how to make a fruit salad too. Yeah!"，「Yeah!」表示她感到開心興奮（happy / excited）。'
-          },
-          {
-            passage: emailPassage,
-            q: '5. Why doesn\'t Liam want to ride a horse?',
+            q: '3. Why doesn\'t Liam want to ride a horse? (Answer in a complete sentence)',
             type: 'en-long',
             rules: { must: ['because', 'horses', 'big', 'scary'], forbid: ['horse are'], properNouns: ['Liam'] },
             sample: 'Liam doesn\'t want to ride a horse because horses are big and scary.',
@@ -2315,154 +3264,353 @@
           },
           {
             passage: diaryPassage,
-            q: '3. What food does Grandmother like best?',
-            type: 'en-long',
-            sample: 'She likes steamed shrimp dumplings and mango pudding best.',
-            rules: { must: ['dumplings', 'mango pudding'], forbid: [] },
-            explain: '文中寫明 My grandmother likes steamed shrimp dumplings and mango pudding best.'
-          },
-          {
-            passage: diaryPassage,
-            q: '4. What did the writer give Grandmother after lunch?',
+            q: '3. What did the writer give Grandmother after lunch? (Answer in a complete sentence)',
             type: 'en-long',
             sample: 'The writer gave her a handmade birthday card.',
             rules: { must: ['birthday card'], forbid: [] },
             explain: '可用過去式 gave：...gave her a handmade birthday card.'
+          }
+        ],
+        [
+          {
+            passage: zooPassage,
+            q: '1. How did Oscar\'s family go to the gardens? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'They went to the gardens by bus.',
+            rules: { must: ['bus'], forbid: [] },
+            explain: '文中提到 We arrived at ten o\'clock in the morning by bus.'
           },
           {
-            passage: diaryPassage,
-            q: '5. How did Grandmother feel when she got the card?',
+            passage: zooPassage,
+            q: '2. Which animals were Oscar\'s favourite? (Answer in a complete sentence)',
             type: 'en-long',
-            sample: 'She felt happy when she got the card.',
-            rules: { mustAny: ['happy', 'glad'], must: [], forbid: [] },
-            explain: 'She smiled happily 表示她感到非常開心（happy）。'
+            sample: 'Oscar\'s favourite animals were the monkeys.',
+            rules: { must: ['monkeys'], forbid: [] },
+            explain: '文中寫明 My favourite animals were the monkeys.'
+          },
+          {
+            passage: zooPassage,
+            q: '3. Where does Oscar want to visit next month? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'He wants to visit the Science Museum next month.',
+            rules: { must: ['science museum'], forbid: [], properNouns: ['Science Museum'] },
+            explain: '注意專有名詞 Science Museum 大寫。'
+          }
+        ],
+        [
+          {
+            passage: rainyDiaryPassage,
+            q: '1. Why did the writer feel worried at the school gate? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'The writer felt worried because he forgot to bring his umbrella.',
+            rules: { must: ['umbrella'], forbid: [] },
+            explain: '因為忘記帶雨傘（forgot to bring an umbrella）而擔心。'
+          },
+          {
+            passage: rainyDiaryPassage,
+            q: '2. What colour was Kelly\'s umbrella? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'Kelly\'s umbrella was yellow.',
+            rules: { must: ['yellow'], forbid: [] },
+            explain: '文中寫明 shared her yellow umbrella with me。'
+          },
+          {
+            passage: rainyDiaryPassage,
+            q: '3. Where did they walk together? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'They walked to the MTR station together.',
+            rules: { must: ['mtr station'], forbid: [], properNouns: ['MTR'] },
+            explain: '注意 MTR 全部大寫：They walked to the MTR station together.'
+          }
+        ],
+        [
+          {
+            passage: bakingPassage,
+            q: '1. Who did the writer bake cookies with? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'The writer baked cookies with his father.',
+            rules: { must: ['father'], forbid: [] },
+            explain: '文中第一句寫明 I helped my father bake chocolate cookies.'
+          },
+          {
+            passage: bakingPassage,
+            q: '2. What shape were the cookies? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'The cookies were shaped like stars.',
+            rules: { must: ['star'], forbid: [] },
+            explain: '文中提到 shaped the dough into cute stars。'
+          },
+          {
+            passage: bakingPassage,
+            q: '3. How long did they bake the cookies in the oven? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'They baked the cookies for fifteen minutes.',
+            rules: { must: ['fifteen minutes'], forbid: [] },
+            explain: '文中寫明 baked them in the oven for fifteen minutes.'
+          }
+        ],
+        [
+          {
+            passage: beachPassage,
+            q: '1. Where was the beach clean-up day held? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'It was held at Repulse Bay.',
+            rules: { must: ['repulse bay'], forbid: [], properNouns: ['Repulse Bay'] },
+            explain: '專有名詞 Repulse Bay（淺水灣）首字母要大寫。'
+          },
+          {
+            passage: beachPassage,
+            q: '2. What did the students wear on their hands? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'They wore white gloves on their hands.',
+            rules: { must: ['white gloves'], forbid: [] },
+            explain: '文中寫明 We wore white gloves。'
+          },
+          {
+            passage: beachPassage,
+            q: '3. How did the students feel after cleaning the beach? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'They felt tired but proud.',
+            rules: { must: ['proud'], forbid: [] },
+            explain: '文中最後一句寫道 we felt proud to keep the ocean clean.'
+          }
+        ],
+        [
+          {
+            passage: libraryStoryPassage,
+            q: '1. When do Emma and Sam go to the library? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'They go to the library every Friday afternoon.',
+            rules: { must: ['friday'], forbid: [], properNouns: ['Friday'] },
+            explain: '星期五 Friday 開頭必須大寫。'
+          },
+          {
+            passage: libraryStoryPassage,
+            q: '2. What kind of books does Sam enjoy reading? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'Sam enjoys picture books about dinosaurs.',
+            rules: { must: ['dinosaurs'], forbid: [] },
+            explain: '文中寫明 Sam enjoys colourful picture books about dinosaurs.'
+          },
+          {
+            passage: libraryStoryPassage,
+            q: '3. How long do they read before going home? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'They read for one hour before going home.',
+            rules: { must: ['one hour'], forbid: [] },
+            explain: '文中最後寫道 read for one hour before going home for dinner.'
+          }
+        ],
+        [
+          {
+            passage: sportsLetterPassage,
+            q: '1. Which race did Chloe join on Sports Day? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'Chloe joined the 100m running race.',
+            rules: { must: ['100m', 'race'], forbid: [], properNouns: ['Chloe'] },
+            explain: '文中寫道 I joined the 100m running race.'
+          },
+          {
+            passage: sportsLetterPassage,
+            q: '2. What medal did Chloe win? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'She won the silver medal.',
+            rules: { must: ['silver medal'], forbid: [] },
+            explain: '文中寫明 won the silver medal（銀牌）。'
+          },
+          {
+            passage: sportsLetterPassage,
+            q: '3. What treat did Chloe\'s parents buy her after the race? (Answer in a complete sentence)',
+            type: 'en-long',
+            sample: 'Her parents bought her strawberry ice cream.',
+            rules: { must: ['ice cream'], forbid: [] },
+            explain: '文中最後提到 treated me to strawberry ice cream。'
           }
         ]
       ];
 
-      /* ---------- 數學科 (4 關，全部使用無符號右移 >>> 防止負數索引) ---------- */
-      const sM1 = hashDateSeed(dateStr, 701);
-      const d1 = (sM1 % 7) + 2;
-      const pvNum = `9${d1}${((sM1 >>> 3) % 8) + 1}${((sM1 >>> 6) % 8) + 1}${d1}`;
+      /* ---------- 數學科 (4 關 × 8 種動態公式模板 = 32 種題型，365 日全自動運算不重複) ---------- */
+      const rngM = createRng(hashDateSeed(dateStr, 709));
+      const rInt = (min, max) => min + Math.floor(rngM() * (max - min + 1));
+      const rPick = (arr) => arr[Math.floor(rngM() * arr.length)];
+      const mName = rPick(['小怡', '小海', '小晴', '小宇', '小朗', '小敏', '小杰', '小文']);
+      const mItem = rPick(['故事書', '貼紙', '練習簿', '顏色筆', '模型車', '曲奇餅']);
+
+      const d1 = rInt(2, 9);
+      const pvMid1 = rInt(1, 8), pvMid2 = rInt(1, 8), pvLead = rInt(2, 9);
+      const pvNum = `${pvLead}${d1}${pvMid1}${pvMid2}${d1}`;
       const pvAns = d1 * 1000 - d1;
 
-      const m1 = 118 + ((sM1 >>> 4) % 25) * 7;
-      const m2 = 3 + ((sM1 >>> 8) % 6);
+      const m1 = rInt(112, 489);
+      const m2 = rInt(3, 9);
       const mulAns = m1 * m2;
 
-      const divD = 5 + ((sM1 >>> 2) % 4);
-      const divQ = 12 + ((sM1 >>> 5) % 9);
-      const divR = 1 + ((sM1 >>> 9) % (divD - 1));
+      const divD = rInt(4, 9);
+      const divQ = rInt(12, 38);
+      const divR = rInt(1, divD - 1);
       const divAns = divQ * divD + divR;
 
-      const oddBase = 5 + ((sM1 >>> 7) % 4) * 2;
-      const saveMonthly = 55 + ((sM1 >>> 10) % 8) * 10;
-      const saveMonths = [4, 6, 8][sM1 % 3];
+      const oddBase = rPick([3, 5, 7, 9]);
+      const oddLimit = rPick([6, 8]);
+      const oddAns = oddLimit * 2;
+
+      const saveMonthly = rInt(35, 165) * 5;
+      const saveMonths = rPick([3, 4, 5, 6, 7, 8, 9]);
       const saveTotal = saveMonthly * saveMonths;
+
+      const addA4 = rInt(1245, 4890), addB4 = rInt(1135, 3980);
+      const add4Ans = addA4 + addB4;
+
+      const subA4 = rInt(4120, 8950), subB4 = rInt(1285, 3875);
+      const sub4Ans = subA4 - subB4;
+
+      const packPerBox = rInt(6, 9), packBoxes = rInt(14, 32), packLeft = rInt(2, packPerBox - 1);
+      const packTotal = packPerBox * packBoxes + packLeft;
 
       const mathT1 = [
         { type: 'math', q: `在 ${pvNum} 這個數中，兩個數字「${d1}」所表示的數值相差多少？`, ans: String(pvAns), opts: buildUniqueOpts(pvAns, [d1 * 1000 + d1, d1 * 100 - d1, d1 * 1000], [pvAns + 10, pvAns - 10]), mcAns: 0, explain: `千位的「${d1}」表示 ${d1 * 1000}，個位的「${d1}」表示 ${d1}，相差 ${d1 * 1000} - ${d1} = ${pvAns}。` },
         { type: 'math', q: `計算：${m1} × ${m2} ＝ ？`, ans: String(mulAns), opts: buildUniqueOpts(mulAns, [mulAns - 10, mulAns + 100, m1 + m2], [mulAns + 10, mulAns - 20]), mcAns: 0, explain: `三位數乘一位數逐位進位計算：${m1} × ${m2} = ${mulAns}。` },
         { type: 'math', q: `如果「★ ÷ ${divD} ＝ ${divQ} … ${divR}」，那麼被除數 ★ 是多少？`, ans: String(divAns), opts: buildUniqueOpts(divAns, [divQ * divD, divAns + 1, divQ * divD - divR], [divAns + 2, divAns - 2]), mcAns: 0, explain: `被除數 ＝ 商 × 除數 ＋ 餘數 ＝ ${divQ} × ${divD} + ${divR} = ${divAns}。` },
-        { type: 'math', q: `如果 ${oddBase}☆9 × ☆ 的積是偶數，而 ☆ 是 0 至 8 的一位數，☆ ＋ ☆ 最大是多少？`, ans: '16', opts: ['16', '18', '14', '8'], mcAns: 0, explain: `${oddBase}☆9 是奇數，乘積要成為偶數，☆ 必須是偶數；0 至 8 中最大偶數是 8，8 + 8 = 16。` },
-        { type: 'math', q: `小怡每月儲蓄 ${saveMonthly} 元，${saveMonths} 個月共儲蓄多少元？`, ans: String(saveTotal), opts: buildUniqueOpts(saveTotal, [saveMonthly * (saveMonths + 2), saveTotal - 20, saveMonthly + saveMonths], [saveTotal + 50, saveTotal - 50]), mcAns: 0, explain: `用乘法計算：${saveMonthly} × ${saveMonths} = ${saveTotal} 元。` }
+        { type: 'math', q: `如果 ${oddBase}☆9 × ☆ 的積是偶數，而 ☆ 是 0 至 ${oddLimit} 的一位數，☆ ＋ ☆ 最大是多少？`, ans: String(oddAns), opts: buildUniqueOpts(oddAns, [oddAns + 2, oddAns - 2, oddLimit], [oddAns + 4, Math.max(2, oddAns - 4)]), mcAns: 0, explain: `${oddBase}☆9 是奇數，乘積要成為偶數，☆ 必須是偶數；0 至 ${oddLimit} 中最大偶數是 ${oddLimit}，${oddLimit} + ${oddLimit} = ${oddAns}。` },
+        { type: 'math', q: `${mName}每月儲蓄 ${saveMonthly} 元，${saveMonths} 個月共儲蓄多少元？`, ans: String(saveTotal), opts: buildUniqueOpts(saveTotal, [saveMonthly * (saveMonths + 1), saveTotal - 25, saveMonthly + saveMonths], [saveTotal + 50, saveTotal - 50]), mcAns: 0, explain: `用乘法計算：${saveMonthly} × ${saveMonths} = ${saveTotal} 元。` },
+        { type: 'math', q: `【四位數進位加】圖書館原有圖書 ${addA4} 本，今年新購入 ${addB4} 本，現在共有圖書多少本？`, ans: String(add4Ans), opts: buildUniqueOpts(add4Ans, [add4Ans - 100, add4Ans + 100, add4Ans - 10], [add4Ans + 10, addA4 - addB4]), mcAns: 0, explain: `逐位對齊相加：${addA4} + ${addB4} = ${add4Ans} 本。` },
+        { type: 'math', q: `【四位數退位減】玩具廠生產了 ${subA4} 個玩具，賣出 ${subB4} 個後，還剩下多少個？`, ans: String(sub4Ans), opts: buildUniqueOpts(sub4Ans, [sub4Ans + 100, sub4Ans - 100, sub4Ans + 10], [sub4Ans - 10, subA4 + subB4]), mcAns: 0, explain: `逐位對齊相減：${subA4} - ${subB4} = ${sub4Ans} 個。` },
+        { type: 'math', q: `店員把${mItem}每 ${packPerBox} 件裝成一盒，裝滿 ${packBoxes} 盒後還餘下 ${packLeft} 件，原有${mItem}多少件？`, ans: String(packTotal), opts: buildUniqueOpts(packTotal, [packPerBox * packBoxes, packTotal + packLeft, packBoxes + packPerBox], [packTotal + 1, packTotal - 1]), mcAns: 0, explain: `原有數量 ＝ ${packPerBox} × ${packBoxes} + ${packLeft} = ${packTotal} 件。` }
       ];
 
-      const sM2 = hashDateSeed(dateStr, 702);
-      const hrNow = 9 + (sM2 % 3);
-      const minStart = 11 + ((sM2 >>> 3) % 14);
-      const minEnd = 42 + ((sM2 >>> 7) % 17);
+      const hrNow = rInt(8, 11);
+      const minStart = rInt(5, 24);
+      const minEnd = rInt(36, 59);
       const minDiff = minEnd - minStart;
 
-      const leg1 = 2 + ((sM2 >>> 2) % 4);
-      const leg2 = 3 + ((sM2 >>> 5) % 4);
+      const leg1 = rInt(2, 9);
+      const leg2 = rInt(3, 9);
       const roundTrip = (leg1 + leg2) * 2;
 
-      const kmVal = 2 + ((sM2 >>> 4) % 6);
-      const mVal = 15 + ((sM2 >>> 8) % 80);
+      const kmVal = rInt(2, 9);
+      const mVal = rInt(12, 985);
       const kmAns = kmVal * 1000 + mVal;
 
-      const kgVal = 1 + ((sM2 >>> 6) % 5);
-      const gVal = 25 + ((sM2 >>> 10) % 70);
+      const kgVal = rInt(1, 8);
+      const gVal = rInt(15, 965);
       const kgAns = kgVal * 1000 + gVal;
 
-      const julyStart = 27 + (sM2 % 4);
-      const campDays = 6 + ((sM2 >>> 3) % 3);
+      const julyStart = rInt(25, 30);
+      const campDays = rInt(5, 11);
       const augEnd = julyStart + campDays - 1 - 31;
+
+      const rectL = rInt(8, 24), rectW = rInt(4, 15);
+      const rectPeri = (rectL + rectW) * 2;
+
+      const sqSide = rInt(7, 29);
+      const sqPeri = sqSide * 4;
+
+      const payBill = rPick([100, 200, 500]);
+      const costItem = rInt(28, payBill - 19);
+      const changeAns = payBill - costItem;
 
       const mathT2 = [
         { type: 'math', q: `巴士在上午 ${hrNow}:${String(minStart).padStart(2, '0')} 開出，在上午 ${hrNow}:${minEnd} 到達總站，車程共用了多少分鐘？`, ans: String(minDiff), opts: buildUniqueOpts(minDiff, [minDiff - 1, minDiff + 1, minEnd], [minDiff + 5, minDiff - 5]), mcAns: 0, explain: `同一小時內直接把分鐘相減：${minEnd} - ${minStart} = ${minDiff} 分鐘。` },
-        { type: 'math', q: `小海由家步行 ${leg1} 公里到圖書館，再步行 ${leg2} 公里到公園，然後沿原路回家。他來回共步行了多少公里？`, ans: String(roundTrip), opts: buildUniqueOpts(roundTrip, [leg1 + leg2, roundTrip + 2, leg1 * 2], [roundTrip - 2, leg2 * 2]), mcAns: 0, explain: `單程是 ${leg1} + ${leg2} = ${leg1 + leg2} 公里，來回兩程共 (${leg1 + leg2}) × 2 = ${roundTrip} 公里。` },
+        { type: 'math', q: `${mName}由家步行 ${leg1} 公里到圖書館，再步行 ${leg2} 公里到公園，然後沿原路回家。來回共步行了多少公里？`, ans: String(roundTrip), opts: buildUniqueOpts(roundTrip, [leg1 + leg2, roundTrip + 2, leg1 * 2], [roundTrip - 2, leg2 * 2]), mcAns: 0, explain: `單程是 ${leg1} + ${leg2} = ${leg1 + leg2} 公里，來回兩程共 (${leg1 + leg2}) × 2 = ${roundTrip} 公里。` },
         { type: 'math', q: `${kmVal} 公里 ${mVal} 米 ＝ 多少米？`, ans: String(kmAns), opts: buildUniqueOpts(kmAns, [kmVal * 100 + mVal, kmVal * 1000 + mVal * 10, kmVal + mVal], [kmAns + 100, kmAns - 10]), mcAns: 0, explain: `1 公里 ＝ 1000 米，${kmVal} 公里 ${mVal} 米 ＝ ${kmVal * 1000} + ${mVal} = ${kmAns} 米。` },
         { type: 'math', q: `${kgVal} 公斤 ${gVal} 克 ＝ 多少克？`, ans: String(kgAns), opts: buildUniqueOpts(kgAns, [kgVal * 100 + gVal, kgVal * 1000 + gVal * 10, kgVal + gVal], [kgAns + 100, kgAns - 10]), mcAns: 0, explain: `1 公斤 ＝ 1000 克，${kgVal} 公斤 ${gVal} 克 ＝ ${kgVal * 1000} + ${gVal} = ${kgAns} 克。` },
-        { type: 'math', q: `書展由 7 月 ${julyStart} 日開始，一連舉行 ${campDays} 天（7 月有 31 天），書展在 8 月幾日結束？`, ans: String(augEnd), opts: buildUniqueOpts(augEnd, [augEnd + 1, augEnd + 2, Math.max(1, augEnd - 1)], [augEnd + 3, augEnd + 4]), mcAns: 0, explain: `7 月 ${julyStart} 日至 31 日共 ${31 - julyStart + 1} 天，餘下 ${augEnd} 天在 8 月，所以是 8 月 ${augEnd} 日結束。` }
+        { type: 'math', q: `書展由 7 月 ${julyStart} 日開始，一連舉行 ${campDays} 天（7 月有 31 天），書展在 8 月幾日結束？`, ans: String(augEnd), opts: buildUniqueOpts(augEnd, [augEnd + 1, augEnd + 2, Math.max(1, augEnd - 1)], [augEnd + 3, augEnd + 4]), mcAns: 0, explain: `7 月 ${julyStart} 日至 31 日共 ${31 - julyStart + 1} 天，餘下 ${augEnd} 天在 8 月，所以是 8 月 ${augEnd} 日結束。` },
+        { type: 'math', q: `【長方形周界】一張長方形海報長 ${rectL} 厘米，闊 ${rectW} 厘米，它的周界是多少厘米？`, ans: String(rectPeri), opts: buildUniqueOpts(rectPeri, [rectL + rectW, rectL * rectW, rectPeri + 4], [rectPeri - 2, rectL * 2]), mcAns: 0, explain: `長方形周界 ＝ (長 ＋ 闊) × 2 ＝ (${rectL} + ${rectW}) × 2 = ${rectPeri} 厘米。` },
+        { type: 'math', q: `【正方形周界】一塊正方形手帕的邊長是 ${sqSide} 厘米，它的周界是多少厘米？`, ans: String(sqPeri), opts: buildUniqueOpts(sqPeri, [sqSide * 2, sqSide + 4, sqPeri + 4], [sqPeri - 4, sqSide * 3]), mcAns: 0, explain: `正方形四條邊相等，周界 ＝ 邊長 × 4 ＝ ${sqSide} × 4 = ${sqPeri} 厘米。` },
+        { type: 'math', q: `【購物找續】${mName}買了一件售 ${costItem} 元的禮物，付出一張 ${payBill} 元紙幣，應找回多少元？`, ans: String(changeAns), opts: buildUniqueOpts(changeAns, [changeAns + 10, changeAns - 10, changeAns + 1], [changeAns - 1, payBill + costItem]), mcAns: 0, explain: `找續 ＝ ${payBill} - ${costItem} = ${changeAns} 元。` }
       ];
 
-      const sM3 = hashDateSeed(dateStr, 703);
-      const endMin = 10 + (sM3 % 4) * 5;
-      const durMin = [35, 40, 45][(sM3 >>> 2) % 3];
+      const endMin = rPick([5, 10, 15, 20, 25]);
+      const durMin = rPick([30, 35, 40, 45, 50]);
       const ansStartMin = 60 + endMin - durMin;
 
-      const penPrice = 4 + ((sM3 >>> 3) % 5);
-      const penQty = 12 + ((sM3 >>> 6) % 5);
-      const penTotal = penPrice * 2 * penQty;
+      const penPrice = rInt(3, 12);
+      const penMult = rPick([2, 3]);
+      const penQty = rInt(6, 18);
+      const penTotal = penPrice * penMult * penQty;
 
-      const divMaxN = 6 + ((sM3 >>> 4) % 4);
-      const divMaxQ = 11 + ((sM3 >>> 7) % 6);
+      const divMaxN = rInt(5, 9);
+      const divMaxQ = rInt(11, 29);
       const divMaxAns = divMaxN * divMaxQ + (divMaxN - 1);
 
-      const boxPairs = [[20, 15, 3], [25, 12, 3], [50, 8, 4], [20, 25, 5]];
-      const [boxCm, boxCnt, boxM] = boxPairs[(sM3 >>> 5) % boxPairs.length];
+      const boxPairs = [[20, 15, 3], [25, 12, 3], [50, 8, 4], [20, 25, 5], [25, 16, 4], [50, 12, 6], [20, 30, 6], [25, 20, 5], [40, 15, 6], [50, 14, 7]];
+      const [boxCm, boxCnt, boxM] = rPick(boxPairs);
 
-      const robotPrice = 125 + ((sM3 >>> 8) % 15) * 3;
-      const coupon = [30, 40, 50][(sM3 >>> 9) % 3];
-      const robotNet = robotPrice * 3 - coupon;
+      const robotPrice = rInt(88, 265);
+      const robotQty = rPick([2, 3, 4]);
+      const coupon = rPick([20, 30, 40, 50, 60]);
+      const robotNet = robotPrice * robotQty - coupon;
+
+      const shareEach = rInt(6, 14), shareKids = rInt(5, 9), shareExtra = rInt(15, 48);
+      const shareRem = shareExtra;
+      const shareTotal = shareEach * shareKids + shareExtra;
+
+      const busCap = rInt(6, 9);
+      const busGroups = rInt(7, 15);
+      const busExtra = rInt(1, busCap - 1);
+      const busStudents = busCap * busGroups + busExtra;
+      const busNeed = busGroups + 1;
+
+      const twoA = rInt(24, 78), twoB = rInt(16, 65), twoQty = rPick([3, 4, 5, 6]);
+      const twoAns = (twoA + twoB) * twoQty;
 
       const mathT3 = [
-        { type: 'math', q: `【考卷時間倒推】游泳課歷時 ${durMin} 分鐘，在下午 4 時 ${endMin} 分下課。游泳課在下午 3 時幾分開始？（只填分鐘數字）`, ans: String(ansStartMin), opts: buildUniqueOpts(ansStartMin, [ansStartMin - 5, endMin + durMin, ansStartMin + 5], [ansStartMin - 10, ansStartMin + 10]), mcAns: 0, explain: `4 時 ${endMin} 分向小時借 1（60 分）變成 3 時 ${60 + endMin} 分，減去 ${durMin} 分 ＝ 3 時 ${ansStartMin} 分。` },
-        { type: 'math', q: `【考卷兩步倍數】每枝原子筆的售價是鉛筆的 2 倍。已知每枝鉛筆售 ${penPrice} 元，買 ${penQty} 枝原子筆共須付多少元？`, ans: String(penTotal), opts: buildUniqueOpts(penTotal, [penPrice * penQty, penTotal + penPrice, penPrice * 2], [penTotal - penPrice, penTotal + 10]), mcAns: 0, explain: `先求原子筆單價：${penPrice} × 2 = ${penPrice * 2} 元；再求 ${penQty} 枝總價：${penPrice * 2} × ${penQty} = ${penTotal} 元。` },
+        { type: 'math', q: `【考卷時間倒推】游泳課歷時 ${durMin} 分鐘，在下午 4 時 ${String(endMin).padStart(2, '0')} 分下課。游泳課在下午 3 時幾分開始？（只填分鐘數字）`, ans: String(ansStartMin), opts: buildUniqueOpts(ansStartMin, [ansStartMin - 5, endMin + durMin, ansStartMin + 5], [ansStartMin - 10, ansStartMin + 10]), mcAns: 0, explain: `4 時 ${endMin} 分向小時借 1（60 分）變成 3 時 ${60 + endMin} 分，減去 ${durMin} 分 ＝ 3 時 ${ansStartMin} 分。` },
+        { type: 'math', q: `【考卷兩步倍數】每枝原子筆的售價是鉛筆的 ${penMult} 倍。已知每枝鉛筆售 ${penPrice} 元，買 ${penQty} 枝原子筆共須付多少元？`, ans: String(penTotal), opts: buildUniqueOpts(penTotal, [penPrice * penQty, penTotal + penPrice, penPrice * penMult], [penTotal - penPrice, penTotal + 10]), mcAns: 0, explain: `先求原子筆單價：${penPrice} × ${penMult} = ${penPrice * penMult} 元；再求 ${penQty} 枝總價：${penPrice * penMult} × ${penQty} = ${penTotal} 元。` },
         { type: 'math', q: `【考卷最大被除數】在算式「△ ÷ ${divMaxN} ＝ ${divMaxQ} … ☆」中，被除數 △ 最大是多少？`, ans: String(divMaxAns), opts: buildUniqueOpts(divMaxAns, [divMaxN * divMaxQ, divMaxAns - 1, divMaxAns + 1], [divMaxAns + 2, divMaxAns - 2]), mcAns: 0, explain: `餘數必須小於除數 ${divMaxN}，所以最大餘數 ☆ ＝ ${divMaxN - 1}；△ 最大 ＝ ${divMaxN} × ${divMaxQ} + ${divMaxN - 1} = ${divMaxAns}。` },
         { type: 'math', q: `【考卷單位進率】每個儲物箱高 ${boxCm} 厘米，把 ${boxCnt} 個儲物箱疊起來，總高度是多少米？`, ans: String(boxM), opts: buildUniqueOpts(boxM, [boxM * 10, boxM * 100, boxM + 1], [boxM + 2, Math.max(1, boxM - 1)]), mcAns: 0, explain: `總高度 ＝ ${boxCm} × ${boxCnt} = ${boxCm * boxCnt} 厘米；因為 100 厘米 ＝ 1 米，所以是 ${boxM} 米。` },
-        { type: 'math', q: `【考卷分段優惠】玩具店每個機械人售 ${robotPrice} 元，買 3 個並使用一張 ${coupon} 元現金券，實付多少元？`, ans: String(robotNet), opts: buildUniqueOpts(robotNet, [robotPrice * 3, robotNet - 20, robotPrice * 3 + coupon], [robotNet + 20, robotNet - 10]), mcAns: 0, explain: `3 個原價 ＝ ${robotPrice} × 3 = ${robotPrice * 3} 元；減去 ${coupon} 元現金券 ＝ ${robotNet} 元。` }
+        { type: 'math', q: `【考卷分段優惠】玩具店每個機械人售 ${robotPrice} 元，買 ${robotQty} 個並使用一張 ${coupon} 元現金券，實付多少元？`, ans: String(robotNet), opts: buildUniqueOpts(robotNet, [robotPrice * robotQty, robotNet - 20, robotPrice * robotQty + coupon], [robotNet + 20, robotNet - 10]), mcAns: 0, explain: `${robotQty} 個原價 ＝ ${robotPrice} × ${robotQty} = ${robotPrice * robotQty} 元；減去 ${coupon} 元現金券 ＝ ${robotNet} 元。` },
+        { type: 'math', q: `【除法進一法】${busStudents} 位同學參加郊遊，每輛小巴最多坐 ${busCap} 人，最少需要租多少輛小巴才能載完所有同學？`, ans: String(busNeed), opts: buildUniqueOpts(busNeed, [busGroups, busNeed + 1, Math.max(1, busGroups - 1)], [busNeed + 2, busExtra]), mcAns: 0, explain: `${busStudents} ÷ ${busCap} = ${busGroups} 輛 … 餘 ${busExtra} 人，餘下的 ${busExtra} 人仍需多租 1 輛，共需 ${busGroups} + 1 = ${busNeed} 輛。` },
+        { type: 'math', q: `【乘減兩步應用】一盒糖果有 ${shareTotal} 粒，分給 ${shareKids} 位同學每人 ${shareEach} 粒後，還剩下多少粒？`, ans: String(shareRem), opts: buildUniqueOpts(shareRem, [shareRem + shareEach, Math.max(1, shareRem - 5), shareEach * shareKids], [shareRem + 10, shareRem - 1]), mcAns: 0, explain: `共分出 ${shareKids} × ${shareEach} = ${shareKids * shareEach} 粒；剩下 ${shareTotal} - ${shareKids * shareEach} = ${shareRem} 粒。` },
+        { type: 'math', q: `【括號混合運算】每個漢堡售 ${twoA} 元，每杯果汁售 ${twoB} 元。買 ${twoQty} 份「1 個漢堡＋1 杯果汁」套餐，共付多少元？`, ans: String(twoAns), opts: buildUniqueOpts(twoAns, [twoA + twoB * twoQty, twoA * twoQty + twoB, twoAns + 10], [twoAns - 10, twoA + twoB]), mcAns: 0, explain: `每份套餐 ＝ ${twoA} + ${twoB} = ${twoA + twoB} 元；${twoQty} 份共 (${twoA} + ${twoB}) × ${twoQty} = ${twoAns} 元。` }
       ];
 
-      /* ---------- 數學科 課題四：小三分數大冒險（保證選項絕不重複） ---------- */
-      const sM4 = hashDateSeed(dateStr, 704);
-      const fDen1 = [5, 6, 8, 9, 10, 12][sM4 % 6];
-      const fNum1 = 2 + ((sM4 >>> 3) % (fDen1 - 3));
+      /* ---------- 數學科 課題四：小三分數大冒險（8 種視覺分數模板，保證選項絕不重複） ---------- */
+      const fDen1 = rPick([4, 5, 6, 7, 8, 9, 10, 12]);
+      const fNum1 = rInt(2, fDen1 - 1);
       const fRem1 = fDen1 - fNum1;
 
-      const fDen2 = [5, 6, 7, 8, 9, 10][(sM4 >>> 2) % 6];
-      const fEat2 = 1 + ((sM4 >>> 5) % (fDen2 - 2));
+      const fDen2 = rPick([5, 6, 7, 8, 9, 10, 12]);
+      const fEat2 = rInt(1, fDen2 - 2);
       const fLeft2 = fDen2 - fEat2;
 
-      const unitA = 2 + ((sM4 >>> 4) % 4);
-      const unitB = unitA + 2 + ((sM4 >>> 7) % 4);
+      const unitA = rInt(2, 6);
+      const unitB = unitA + rInt(2, 5);
 
-      const addDen = [8, 9, 10, 11, 12][(sM4 >>> 6) % 5];
-      const addA = 1 + ((sM4 >>> 8) % 2);
-      const addB = 2 + ((sM4 >>> 10) % 3);
+      const addDen = rPick([7, 8, 9, 10, 11, 12]);
+      const addA = rInt(1, Math.floor(addDen / 2) - 1);
+      const addB = rInt(2, addDen - addA - 1);
       const addSum = addA + addB;
 
-      const subDen = [7, 8, 9, 10, 12][(sM4 >>> 5) % 5];
-      const subStart = subDen - 1;
-      const subGive = 2 + ((sM4 >>> 9) % 3);
+      const subDen = rPick([6, 7, 8, 9, 10, 12]);
+      const subStart = rInt(Math.ceil(subDen / 2) + 1, subDen - 1);
+      const subGive = rInt(1, subStart - 1);
       const subLeft = subStart - subGive;
+
+      const sameDen = rPick([6, 7, 8, 9, 10, 12]);
+      const sameBig = rInt(Math.ceil(sameDen / 2) + 1, sameDen - 1);
+      const sameSmall = rInt(1, sameBig - 2);
+
+      const unshadeDen = rPick([5, 6, 8, 9, 10, 12]);
+      const unshadeCol = rInt(1, unshadeDen - 2);
+      const unshadeRem = unshadeDen - unshadeCol;
+
+      const wholeDen = rPick([4, 5, 6, 7, 8, 9, 10, 12]);
 
       const mathT4 = [
         {
           isFraction: true,
           svg: renderFractionSVG(fNum1, fDen1, 'pizza'),
           q: `【看圖認分數】下圖薄餅平均分成 ${fDen1} 等份，塗色部分佔全個薄餅的幾分之幾？`,
-          opts: buildUniqueOpts(`${fNum1}/${fDen1}`, [`${fRem1}/${fDen1}`, `${fNum1}/${fRem1}`, `1/${fDen1}`], [`${fNum1 + 1}/${fDen1}`, `${fNum1 - 1}/${fDen1}`, `${fDen1}/${fNum1}`]),
+          opts: buildUniqueOpts(`${fNum1}/${fDen1}`, [`${fRem1}/${fDen1}`, `${fNum1}/${Math.max(2, fRem1)}`, `1/${fDen1}`], [`${Math.min(fDen1, fNum1 + 1)}/${fDen1}`, `${fNum1 - 1}/${fDen1}`, `${fDen1}/${fNum1}`]),
           ans: 0,
           explain: `薄餅平均分成 ${fDen1} 份（分母是 ${fDen1}），塗色佔 ${fNum1} 份（分子是 ${fNum1}），所以是 ${fNum1}/${fDen1}。`
         },
         {
           isFraction: true,
           svg: renderFractionSVG(fEat2, fDen2, 'bar'),
-          q: `【整體「1」減分數】一條朱古力平均分成 ${fDen2} 格，小海吃了 ${fEat2}/${fDen2} 條，還剩下幾分之幾條？（即 1 － ${fEat2}/${fDen2} ＝ ？）`,
-          opts: buildUniqueOpts(`${fLeft2}/${fDen2}`, [`${fEat2}/${fDen2}`, `1/${fDen2}`, `${fLeft2}/${fEat2}`], [`${Math.max(1, fLeft2 - 1)}/${fDen2}`, `${fDen2 - 1}/${fDen2}`, `${fEat2 + 1}/${fDen2}`]),
+          q: `【整體「1」減分數】一條朱古力平均分成 ${fDen2} 格，${mName}吃了 ${fEat2}/${fDen2} 條，還剩下幾分之幾條？（即 1 － ${fEat2}/${fDen2} ＝ ？）`,
+          opts: buildUniqueOpts(`${fLeft2}/${fDen2}`, [`${fEat2}/${fDen2}`, `1/${fDen2}`, `${fLeft2}/${Math.max(2, fEat2)}`], [`${Math.max(1, fLeft2 - 1)}/${fDen2}`, `${fDen2 - 1}/${fDen2}`, `${fEat2 + 1}/${fDen2}`]),
           ans: 0,
           explain: `1 整條等於 ${fDen2}/${fDen2}，減去吃了的 ${fEat2}/${fDen2}，剩下 (${fDen2} - ${fEat2})/${fDen2} = ${fLeft2}/${fDen2} 條。`
         },
@@ -2478,7 +3626,7 @@
           isFraction: true,
           svg: renderFractionSVG(addSum, addDen, 'bar'),
           q: `【同分母分數加法】媽媽做了一個蛋糕，哥哥吃了 ${addA}/${addDen} 個，妹妹吃了 ${addB}/${addDen} 個，兩人共吃了幾分之幾個蛋糕？`,
-          opts: buildUniqueOpts(`${addSum}/${addDen}`, [`${addSum}/${addDen * 2}`, `${Math.abs(addB - addA) || 1}/${addDen}`, `${addDen - addSum}/${addDen}`], [`${addSum + 1}/${addDen}`, `${addA}/${addDen}`, `${addB}/${addDen}`]),
+          opts: buildUniqueOpts(`${addSum}/${addDen}`, [`${addSum}/${addDen * 2}`, `${Math.abs(addB - addA) || 1}/${addDen}`, `${addDen - addSum}/${addDen}`], [`${Math.min(addDen, addSum + 1)}/${addDen}`, `${addA}/${addDen}`, `${addB}/${addDen}`]),
           ans: 0,
           explain: `同分母分數相加，分母不變（仍是 ${addDen}），分子相加：${addA} + ${addB} = ${addSum}，共吃了 ${addSum}/${addDen} 個。`
         },
@@ -2489,27 +3637,73 @@
           opts: buildUniqueOpts(`${subLeft}/${subDen}`, [`${subStart}/${subDen}`, `${subLeft}/1`, `1/${subDen}`], [`${subGive}/${subDen}`, `${subLeft + 1}/${subDen}`, `${subStart - 1}/${subDen}`]),
           ans: 0,
           explain: `同分母分數相減，分母保持 ${subDen} 不變，分子相減：${subStart} - ${subGive} = ${subLeft}，還剩 ${subLeft}/${subDen} 升。`
+        },
+        {
+          isFraction: true,
+          svg: `<div style="display:flex;flex-direction:column;gap:6px;align-items:center;">${renderFractionSVG(sameBig, sameDen, 'bar')}${renderFractionSVG(sameSmall, sameDen, 'bar')}</div>`,
+          q: `【同分母比大小】比較「${sameBig}/${sameDen}」和「${sameSmall}/${sameDen}」，哪一個分數比較大？`,
+          opts: [`${sameBig}/${sameDen}`, `${sameSmall}/${sameDen}`, '兩個一樣大', '無法比較'],
+          ans: 0,
+          explain: `分母相同（都是 ${sameDen}）時，分子愈大，分數愈大！因為 ${sameBig} > ${sameSmall}，所以 ${sameBig}/${sameDen} 較大。`
+        },
+        {
+          isFraction: true,
+          svg: renderFractionSVG(unshadeCol, unshadeDen, 'pizza'),
+          q: `【未塗色部分】下圖圓餅分成 ${unshadeDen} 等份，其中 ${unshadeCol} 份已塗色，「白色未塗色」部分佔全圖的幾分之幾？`,
+          opts: buildUniqueOpts(`${unshadeRem}/${unshadeDen}`, [`${unshadeCol}/${unshadeDen}`, `1/${unshadeDen}`, `${unshadeRem}/${Math.max(2, unshadeCol)}`], [`${Math.max(1, unshadeRem - 1)}/${unshadeDen}`, `${unshadeDen - 1}/${unshadeDen}`, `${unshadeCol + 1}/${unshadeDen}`]),
+          ans: 0,
+          explain: `全部 ${unshadeDen} 份減去已塗色的 ${unshadeCol} 份，未塗色佔 ${unshadeRem} 份，即 ${unshadeRem}/${unshadeDen}。`
+        },
+        {
+          isFraction: true,
+          svg: renderFractionSVG(wholeDen, wholeDen, 'bar'),
+          q: `【整體等於 1】一個長條平均分成 ${wholeDen} 等份並全部塗滿，下列哪一個分數等於「1」？`,
+          opts: buildUniqueOpts(`${wholeDen}/${wholeDen}`, [`1/${wholeDen}`, `${wholeDen - 1}/${wholeDen}`, `${wholeDen}/1`], [`2/${wholeDen}`, `${wholeDen - 2}/${wholeDen}`]),
+          ans: 0,
+          explain: `當分子和分母相同（${wholeDen}/${wholeDen}）時，代表取了全部等份，數值剛好等於 1。`
         }
       ];
 
+      /* ---------- 優先合併今日 Gemini AI 全新題組，否則使用擴大版不重複輪詢題庫 ---------- */
+      const aiPack = getActiveAiPack(dateStr);
+      const wrapShuffle = (arr, salt) => arr.map((q, idx) => shuffleMcQuestion(q, seed + salt + idx * 131));
+
+      const cn1Qs = aiPack?.cnRadicals ? wrapShuffle(aiPack.cnRadicals, 11) : pickCycleItems(cnRadicals, 5, dateStr, 11);
+      const cn2Qs = aiPack?.cnIdioms ? wrapShuffle(aiPack.cnIdioms, 22) : pickCycleItems(cnIdioms, 5, dateStr, 22);
+      const cn3Qs = aiPack?.cnRead ? wrapShuffle(aiPack.cnRead, 303) : pickCycleSingle(cnReadSets, dateStr, 303).map((q, idx) => shuffleMcQuestion(q, seed + 303 + idx * 131)).slice(0, 3);
+      const cn4Qs = aiPack?.cnVocab ? wrapShuffle(aiPack.cnVocab, 409) : pickCycleItems(cnVocabFill.map(v => ({ q: `【詞語選填】${v.q}`, opts: v.opts, ans: v.ans, explain: v.explain })), 5, dateStr, 409);
+
+      const en1Qs = aiPack?.enGrammar ? wrapShuffle(aiPack.enGrammar, 44) : pickCycleItems(enGrammar, 5, dateStr, 44);
+      const en2Qs = aiPack?.enRead ? wrapShuffle(aiPack.enRead, 404) : pickCycleSingle(enReadingSets, dateStr, 404).map((q, idx) => shuffleMcQuestion(q, seed + 404 + idx * 131));
+      const pickedSpellItems = aiPack?.enSpell ? aiPack.enSpell : pickCycleItems(foodItems, 3, dateStr, 33);
+      const en3Qs = pickedSpellItems.map((item) => ({
+        q: `Look at the picture and listen: ${item.emoji} (${item.zh}). Spell the English word(s):`,
+        type: 'text',
+        isEnglishText: true,
+        ans: item.word,
+        speakWord: item.word,
+        explain: `${item.emoji}（${item.zh}）的正確英文串法是 "${item.word}"。`
+      }));
+      const en4Qs = aiPack?.enLong ? aiPack.enLong : pickCycleSingle(enLongSets, dateStr, 405).slice(0, 3);
+
       return {
         cn: [
-          { id: 'cn1', title: '🔍 課題一：部首辨析大師', desc: '攴(攵)、又、日、目、手、木、人、彳、大口、小口、心、言部', questions: pickUnique(cnRadicals, 5, seed + 11) },
-          { id: 'cn2', title: '🎭 課題二：情緒神態成語、量詞與修辭', desc: '三下單元三四成語記憶卡＋量詞與比喻擬人修辭', isIdiom: true, questions: pickUnique(cnIdioms, 5, seed + 22) },
-          { id: 'cn3', title: '📖 課題三：閱讀理解＋原文填充', desc: '細讀短文找出原文四字詞語與文意重點', questions: pickUnique(cnReadSets[hashDateSeed(dateStr, 303) % cnReadSets.length], 3, seed + 303) },
-          { id: 'cn4', title: '🎯 課題四：課文重點詞語辨析（MC）', desc: '鮮豔、躲避、穿梭、聚精會神等 29 個核心詞語每日不同四選一', questions: pickUnique(cnVocabFill.map(v => ({ q: `【詞語選填】${v.q}`, opts: v.opts, ans: v.ans, explain: v.explain })), 5, seed + 409) }
+          { id: 'cn1', title: '🔍 課題一：部首辨析大師', desc: '40 題不重複輪詢／AI 全新出題：手、木、人、彳、口、心、言、水、艸、攴、日、目等部首', questions: cn1Qs },
+          { id: 'cn2', title: '🎭 課題二：情緒神態成語、量詞與修辭', desc: '35 題不重複輪詢／AI 全新出題：成語、量詞、比喻、擬人與排比', isIdiom: true, questions: cn2Qs },
+          { id: 'cn3', title: '📖 課題三：閱讀理解＋原文填充', desc: '10 篇不重複短文／AI 每日全新短文：找出原文四字詞語與文意重點', questions: cn3Qs },
+          { id: 'cn4', title: '🎯 課題四：課文重點詞語辨析（MC）', desc: '50 個小三核心詞語不重複輪詢／AI 全新四選一', questions: cn4Qs }
         ],
         en: [
-          { id: 'en1', title: '⏰ Topic 1: Grammar Master (Tenses, Wh-/How & Prepositions)', desc: '時態、疑問詞與時間介詞綜合特訓', questions: pickUnique(enGrammar, 5, seed + 44) },
-          { id: 'en2', title: '📰 Topic 2: Daily English Reading MC', desc: '海報與通告條件閱讀理解（每日不同主題）', questions: pickUnique(enReadingSets[hashDateSeed(dateStr, 404) % enReadingSets.length], 5, seed + 404) },
-          { id: 'en3', title: '🍳 Topic 3: Food & Cooking Tools (Spelling 串字)', desc: 'Unit 5 食物與餐具圖卡發音＋親手串字挑戰（3題串字）', isFood: true, foodItems, questions: enFoodQs },
-          { id: 'en4', title: '✍️ Topic 4: Reading & Complete Sentences', desc: '電郵與日記長答題＋大小寫/主謂一致/標點智慧批改', questions: pickUnique(enLongSets[hashDateSeed(dateStr, 405) % enLongSets.length], 3, seed + 405) }
+          { id: 'en1', title: '⏰ Topic 1: Grammar Master (Tenses, Wh-/How & Prepositions)', desc: '45 題不重複輪詢／AI 全新 Grammar 特訓', questions: en1Qs },
+          { id: 'en2', title: '📰 Topic 2: Daily English Reading MC', desc: '8 篇海報通告不重複輪詢／AI 每日全新閱讀理解', questions: en2Qs },
+          { id: 'en3', title: '🍳 Topic 3: Daily Vocabulary & Spelling 串字', desc: '36 個小三必考詞彙圖卡發音＋親手串字挑戰（不重複輪詢）', isFood: true, foodItems: pickedSpellItems.length === 3 && aiPack?.enSpell ? [...pickedSpellItems, ...foodItems.slice(0, 9)] : foodItems, questions: en3Qs },
+          { id: 'en4', title: '✍️ Topic 4: Reading & Complete Sentences', desc: '8 篇電郵日記長答題不重複輪詢／AI 每日全新短文', questions: en4Qs }
         ],
         math: [
-          { id: 'm1', title: '✖️ 課題一：三位數乘除與數理推理', desc: '數位數值差、三位數乘除與奇偶推理（須先手計輸入）', questions: pickUnique(mathT1, 3, seed + 711) },
-          { id: 'm2', title: '⏱️ 課題二：單位換算、月曆與路線時間', desc: '分鐘借位減法、往返路程與公里/公斤換算', questions: pickUnique(mathT2, 3, seed + 722) },
-          { id: 'm3', title: '🎯 課題三：考卷弱項與兩步應用特訓', desc: '時間倒推、兩步倍數總價、最大被除數與厘米轉米', questions: pickUnique(mathT3, 3, seed + 733) },
-          { id: 'm4', title: '🍕 課題四：小三分數大冒險（MC）', desc: '看圖認分數、整體「1」減分數、分子1比大小與同分母加減（5題MC）', questions: pickUnique(mathT4, 5, seed + 744) }
+          { id: 'm1', title: '✖️ 課題一：乘除、四位數加減與數理推理', desc: '8 種動態公式 365 日全自動不重複運算（須先手計輸入）', questions: pickCycleItems(mathT1, 3, dateStr, 711) },
+          { id: 'm2', title: '⏱️ 課題二：時間、周界、找續與單位換算', desc: '8 種動態公式 365 日全自動不重複運算', questions: pickCycleItems(mathT2, 3, dateStr, 722) },
+          { id: 'm3', title: '🎯 課題三：考卷弱項與兩步應用特訓', desc: '8 種動態公式 365 日全自動不重複運算', questions: pickCycleItems(mathT3, 3, dateStr, 733) },
+          { id: 'm4', title: '🍕 課題四：小三分數大冒險（MC）', desc: '8 種分數視覺題型每日輪換（5題MC）', questions: pickCycleItems(mathT4, 5, dateStr, 744) }
         ]
       };
     }
@@ -2912,6 +4106,8 @@
       document.getElementById('reward-strip').innerHTML = items.map(it =>
         `<button type="button" class="rew-item ${it.ok ? 'done' : ''}" data-action="${it.action}" data-param="${it.param}">${it.ok ? '✅ ' : '⏳ '}${it.label}</button>`
       ).join('');
+      updateAiStatusBanner();
+      maybeAutoGenerateAiForDate(activeDate);
     }
 
     function renderTopicList() {
@@ -3355,15 +4551,25 @@
 
     /* ==================== 7. 閱讀室 & 月曆星圖 ==================== */
     function getDailyStory(dateStr) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const daySerial = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+      const daySerial = getDateSerial(dateStr);
       const isEnglishDay = Math.abs(daySerial) % 2 === 0;
-      const pool = isEnglishDay ? DAILY_STORIES_EN : DAILY_STORIES_CN;
       const baseSeed = hashDateSeed(dateStr, 909);
-      const rawStory = pool[Math.floor(Math.abs(daySerial) / 2) % pool.length];
+      const aiPack = getActiveAiPack(dateStr);
+      if (aiPack && aiPack.story && aiPack.story.isEnglishDay === isEnglishDay) {
+        return {
+          ...aiPack.story,
+          isAi: true,
+          questions: aiPack.story.questions.map((q, idx) =>
+            shuffleMcQuestion(q, baseSeed + idx * 97 + 19)
+          )
+        };
+      }
+      const pool = isEnglishDay ? DAILY_STORIES_EN : DAILY_STORIES_CN;
+      const rawStory = pickCycleSingle(pool, dateStr, isEnglishDay ? 912 : 911, Math.floor(Math.abs(daySerial) / 2));
       return {
         ...rawStory,
         isEnglishDay,
+        isAi: false,
         questions: rawStory.questions.map((q, idx) =>
           shuffleMcQuestion(q, baseSeed + idx * 97 + 19)
         )
@@ -5177,6 +6383,7 @@
             document.getElementById('parent-panel').classList.remove('hidden');
             updateHeader();
             renderParentLog();
+            renderParentAiPanel();
           }
           break;
         }
@@ -5197,6 +6404,72 @@
           break;
         }
 
+        case 'save-gemini-key': {
+          if (document.getElementById('parent-panel').classList.contains('hidden')) return;
+          const inp = document.getElementById('parent-gemini-key');
+          const rawKey = (inp?.value || '').trim();
+          if (!rawKey || rawKey.length < 15) {
+            showToast('❌ 請貼上有效的 Gemini API Key（通常以 AIza 開頭）');
+            return;
+          }
+          setGeminiKey(rawKey);
+          const cfg = getAiConfig();
+          cfg.enabled = true;
+          setAiConfig(cfg);
+          if (inp) inp.value = '';
+          renderParentAiPanel();
+          updateAiStatusBanner();
+          SFX.correct();
+          showToast('✅ Gemini API Key 已安全存於本機（未來更新無需重入）！');
+          maybeAutoGenerateAiForDate(activeDate);
+          break;
+        }
+
+        case 'test-gemini-key': {
+          if (document.getElementById('parent-panel').classList.contains('hidden')) return;
+          const inp = document.getElementById('parent-gemini-key');
+          const candidateKey = (inp?.value || '').trim() || getGeminiKey();
+          if (!candidateKey) {
+            showToast('❌ 請先輸入或儲存 Gemini API Key');
+            return;
+          }
+          testGeminiConnection(candidateKey);
+          break;
+        }
+
+        case 'clear-gemini-key': {
+          if (document.getElementById('parent-panel').classList.contains('hidden')) return;
+          clearGeminiKey();
+          const inp = document.getElementById('parent-gemini-key');
+          if (inp) inp.value = '';
+          renderParentAiPanel();
+          updateAiStatusBanner();
+          showToast('🗑️ 已從本機清除 Gemini API Key，改回離線 365 日不重複題庫');
+          break;
+        }
+
+        case 'toggle-ai-enabled': {
+          if (document.getElementById('parent-panel').classList.contains('hidden')) return;
+          const cfg = getAiConfig();
+          cfg.enabled = !cfg.enabled;
+          setAiConfig(cfg);
+          renderParentAiPanel();
+          updateAiStatusBanner();
+          showToast(cfg.enabled ? '🤖 已開啟每日 AI 全新出題' : '📚 已切換為離線 365 日不重複題庫');
+          if (cfg.enabled) maybeAutoGenerateAiForDate(activeDate);
+          break;
+        }
+
+        case 'ai-gen-now': {
+          if (document.getElementById('parent-panel').classList.contains('hidden')) return;
+          if (!getGeminiKey()) {
+            showToast('❌ 請先儲存 Gemini API Key');
+            return;
+          }
+          generateAiPackForDate(activeDate, { force: true, silent: false });
+          break;
+        }
+
         case 'rotate-questions': {
           state.aiSeedOffset += 1;
           const day = ensureDay(activeDate);
@@ -5204,7 +6477,11 @@
           saveState();
           closeAllModals();
           switchNav('park');
-          showToast('🔄 已為三科更換全新一輪題組！');
+          if (getGeminiKey() && getAiConfig().enabled) {
+            generateAiPackForDate(activeDate, { force: true, silent: false });
+          } else {
+            showToast('🔄 已為三科更換全新一輪不重複題組！');
+          }
           break;
         }
 
@@ -5409,7 +6686,7 @@
             }
           }
         }
-        if (e.target && e.target.matches('input[type="text"], textarea') && e.target.id !== 'backup-code' && e.target.id !== 'hw-parent-note') {
+        if (e.target && e.target.matches('input[type="text"], input[type="password"], textarea') && e.target.id !== 'backup-code' && e.target.id !== 'hw-parent-note' && e.target.id !== 'parent-gemini-key') {
           e.preventDefault();
           showToast('🚫 答題與寫作區已封鎖貼上文字，請自己親手輸入喔！');
         }
@@ -5417,14 +6694,14 @@
 
       ['copy', 'cut'].forEach(evtName => {
         document.addEventListener(evtName, e => {
-          if (e.target && (e.target.id === 'backup-code' || e.target.id === 'hw-parent-note')) return;
+          if (e.target && (e.target.id === 'backup-code' || e.target.id === 'hw-parent-note' || e.target.id === 'parent-gemini-key')) return;
           e.preventDefault();
           showToast('🚫 為防止直接複製短文答案，系統已封鎖複製／剪下功能！');
         });
       });
 
       document.addEventListener('drop', e => {
-        if (e.target && e.target.matches('input[type="text"], textarea') && e.target.id !== 'backup-code' && e.target.id !== 'hw-parent-note') {
+        if (e.target && e.target.matches('input[type="text"], textarea') && e.target.id !== 'backup-code' && e.target.id !== 'hw-parent-note' && e.target.id !== 'parent-gemini-key') {
           e.preventDefault();
           showToast('🚫 請自己親手輸入答案，不可拖曳文字貼上！');
         }
@@ -5439,6 +6716,8 @@
 
       updateHeader();
       renderLobbyView();
+      updateAiStatusBanner();
+      maybeAutoGenerateAiForDate(activeDate);
     });
   })();
   </script>
