@@ -1403,7 +1403,7 @@
           <div class="row between">
             <div>
               <strong>🔐 更改家長密碼</strong>
-              <div style="font-size:12px;color:var(--muted);">預設為 0000，建議設為 4–8 位數字。</div>
+              <div style="font-size:12px;color:var(--muted);">可設為 4–8 位數字。</div>
             </div>
             <div class="row">
               <input type="password" id="parent-new-pin" class="inp" style="max-width:140px;padding:6px 10px;font-size:13px;" inputmode="numeric" maxlength="8" placeholder="輸入新密碼" />
@@ -1491,7 +1491,7 @@
     'use strict';
 
     const STORAGE_KEY = 'p3_hero_hub_v6';
-    const DEFAULT_PIN = '0000';
+    const DEFAULT_PIN = '6318';
 
     function getTodayStr() {
       const d = new Date();
@@ -1531,7 +1531,7 @@
         return {
           vaultHKD: typeof parsed.vaultHKD === 'number' && Number.isFinite(parsed.vaultHKD) ? parsed.vaultHKD : 0.00,
           aiSeedOffset: Number(parsed.aiSeedOffset) || 0,
-          parentPin: typeof parsed.parentPin === 'string' && parsed.parentPin.length >= 4 ? parsed.parentPin : DEFAULT_PIN,
+          parentPin: typeof parsed.parentPin === 'string' && parsed.parentPin.length >= 4 && parsed.parentPin !== '0000' ? parsed.parentPin : DEFAULT_PIN,
           sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : true,
           writingDraft: typeof parsed.writingDraft === 'string' ? parsed.writingDraft : '',
           writingTopicId: typeof parsed.writingTopicId === 'string' && parsed.writingTopicId ? parsed.writingTopicId : '01_midautumn',
@@ -4230,7 +4230,7 @@
       }
 
       if (pinHint) {
-        pinHint.textContent = state.parentPin === DEFAULT_PIN ? '（預設家長密碼：0000，可於「家長管理」更改）' : '';
+        pinHint.textContent = '';
       }
       if (lockBox && gradeBox) {
         lockBox.classList.toggle('hidden', hwParentUnlocked);
@@ -4756,7 +4756,7 @@
           } else {
             pendingUnlockDate = param;
             document.getElementById('pin-prompt-text').textContent = `輸入家長密碼以解鎖日期（${param}）：`;
-            document.getElementById('pin-hint').textContent = state.parentPin === DEFAULT_PIN ? '提示：初始預設密碼為 0000' : '';
+            document.getElementById('pin-hint').textContent = '';
             document.getElementById('parent-pin-input').value = '';
             document.getElementById('pin-error').classList.add('hidden');
             document.getElementById('parent-pin-box').classList.remove('hidden');
@@ -5145,7 +5145,7 @@
         case 'open-parent':
           pendingUnlockDate = null;
           document.getElementById('pin-prompt-text').textContent = '請輸入家長密碼以進入家長管理中心：';
-          document.getElementById('pin-hint').textContent = state.parentPin === DEFAULT_PIN ? '提示：初始預設密碼為 0000' : '';
+          document.getElementById('pin-hint').textContent = '';
           document.getElementById('parent-pin-input').value = '';
           document.getElementById('pin-error').classList.add('hidden');
           document.getElementById('parent-pin-box').classList.remove('hidden');
