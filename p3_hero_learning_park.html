@@ -1395,9 +1395,9 @@
           <div class="row between" style="margin-bottom:8px;gap:8px;">
             <div>
               <strong>🤖 Gemini AI 每日全新出題（365日永不重複）</strong>
-              <div style="font-size:12px;color:var(--muted);">貼入免費 Gemini API Key 後，每日自動生成全新中英文與閱讀室題目；無 Key 或離線時會自動使用擴大版不重複輪詢題庫。</div>
+              <div style="font-size:12px;color:var(--muted);">貼入免費 Gemini API Key 後，每日自動生成全新中英文與閱讀室題目；無 Key 或離線時會自動使用內置 90 日（3 個月）零重複大題庫。</div>
             </div>
-            <span class="tag" id="parent-ai-status">📚 離線不重複題庫模式</span>
+            <span class="tag" id="parent-ai-status">📚 90日零重複離線題庫</span>
           </div>
           <div id="parent-ai-key-mask" style="font-size:12px;font-weight:700;color:#4338ca;margin-bottom:8px;"></div>
           <div class="row" style="gap:6px;margin-bottom:8px;">
@@ -1532,6 +1532,9 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script src="data/stories_90d.js"></script>
+  <script src="data/cn_90d.js"></script>
+  <script src="data/en_90d.js"></script>
   <script>
   (function () {
     'use strict';
@@ -1973,12 +1976,12 @@
       if (keyMaskEl) {
         keyMaskEl.textContent = key
           ? `已儲存本機 Key：${key.slice(0, 6)}••••${key.slice(-4)}（日後更新網頁無需重入）`
-          : '尚未儲存 Gemini API Key（目前使用擴大版離線不重複輪詢題庫）';
+          : '尚未儲存 Gemini API Key（目前使用內置 90 日零重複大題庫）';
       }
       if (statusEl) {
         if (!key) {
           statusEl.className = 'tag';
-          statusEl.textContent = '📚 離線不重複題庫模式';
+          statusEl.textContent = '📚 90日零重複離線題庫';
         } else if (!cfg.enabled) {
           statusEl.className = 'tag warn';
           statusEl.textContent = '⏸️ AI 出題已暫停';
@@ -2642,6 +2645,11 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
         ]
       }
     ];
+
+    if (window.P3_STORIES_90D) {
+      if (Array.isArray(window.P3_STORIES_90D.cn)) DAILY_STORIES_CN.push(...window.P3_STORIES_90D.cn);
+      if (Array.isArray(window.P3_STORIES_90D.en)) DAILY_STORIES_EN.push(...window.P3_STORIES_90D.en);
+    }
 
     const IDIOM_CARDS = [
       { word: '眉開眼笑', meaning: '形容非常高興愉快的神態。', ex: '爺爺收到生日卡，高興得眉開眼笑。' },
@@ -3664,18 +3672,33 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
         }
       ];
 
-      /* ---------- 優先合併今日 Gemini AI 全新題組，否則使用擴大版不重複輪詢題庫 ---------- */
+      /* ---------- 優先合併今日 Gemini AI 全新題組，否則使用 90 日（3 個月）零重複大題庫 ---------- */
       const aiPack = getActiveAiPack(dateStr);
       const wrapShuffle = (arr, salt) => arr.map((q, idx) => shuffleMcQuestion(q, seed + salt + idx * 131));
 
-      const cn1Qs = aiPack?.cnRadicals ? wrapShuffle(aiPack.cnRadicals, 11) : pickCycleItems(cnRadicals, 5, dateStr, 11);
-      const cn2Qs = aiPack?.cnIdioms ? wrapShuffle(aiPack.cnIdioms, 22) : pickCycleItems(cnIdioms, 5, dateStr, 22);
-      const cn3Qs = aiPack?.cnRead ? wrapShuffle(aiPack.cnRead, 303) : pickCycleSingle(cnReadSets, dateStr, 303).map((q, idx) => shuffleMcQuestion(q, seed + 303 + idx * 131)).slice(0, 3);
-      const cn4Qs = aiPack?.cnVocab ? wrapShuffle(aiPack.cnVocab, 409) : pickCycleItems(cnVocabFill.map(v => ({ q: `【詞語選填】${v.q}`, opts: v.opts, ans: v.ans, explain: v.explain })), 5, dateStr, 409);
+      const radBank = (window.P3_CN_90D && Array.isArray(window.P3_CN_90D.radicals) && window.P3_CN_90D.radicals.length) ? window.P3_CN_90D.radicals : cnRadicals;
+      const idiomBank = (window.P3_CN_90D && Array.isArray(window.P3_CN_90D.idioms) && window.P3_CN_90D.idioms.length) ? window.P3_CN_90D.idioms : cnIdioms;
+      const cnReadBank = (window.P3_CN_90D && Array.isArray(window.P3_CN_90D.readSets) && window.P3_CN_90D.readSets.length) ? window.P3_CN_90D.readSets : cnReadSets;
+      const vocabBank = (window.P3_CN_90D && Array.isArray(window.P3_CN_90D.vocab) && window.P3_CN_90D.vocab.length)
+        ? window.P3_CN_90D.vocab
+        : cnVocabFill.map(v => ({ q: `【詞語選填】${v.q}`, opts: v.opts, ans: v.ans, explain: v.explain }));
 
-      const en1Qs = aiPack?.enGrammar ? wrapShuffle(aiPack.enGrammar, 44) : pickCycleItems(enGrammar, 5, dateStr, 44);
-      const en2Qs = aiPack?.enRead ? wrapShuffle(aiPack.enRead, 404) : pickCycleSingle(enReadingSets, dateStr, 404).map((q, idx) => shuffleMcQuestion(q, seed + 404 + idx * 131));
-      const pickedSpellItems = aiPack?.enSpell ? aiPack.enSpell : pickCycleItems(foodItems, 3, dateStr, 33);
+      const enGramBank = (window.P3_EN_90D && Array.isArray(window.P3_EN_90D.grammar) && window.P3_EN_90D.grammar.length) ? window.P3_EN_90D.grammar : enGrammar;
+      const enReadBank = (window.P3_EN_90D && Array.isArray(window.P3_EN_90D.readingSets) && window.P3_EN_90D.readingSets.length) ? window.P3_EN_90D.readingSets : enReadingSets;
+      const spellBank = (window.P3_EN_90D && Array.isArray(window.P3_EN_90D.spelling) && window.P3_EN_90D.spelling.length) ? window.P3_EN_90D.spelling : foodItems;
+      const enLongBank = (window.P3_EN_90D && Array.isArray(window.P3_EN_90D.longSets) && window.P3_EN_90D.longSets.length) ? window.P3_EN_90D.longSets : enLongSets;
+
+      const cn1Qs = aiPack?.cnRadicals ? wrapShuffle(aiPack.cnRadicals, 11) : pickCycleItems(radBank, 5, dateStr, 11);
+      const cn2Qs = aiPack?.cnIdioms ? wrapShuffle(aiPack.cnIdioms, 22) : pickCycleItems(idiomBank, 5, dateStr, 22);
+      const cn3Qs = aiPack?.cnRead ? wrapShuffle(aiPack.cnRead, 303) : pickCycleSingle(cnReadBank, dateStr, 303).map((q, idx) => shuffleMcQuestion(q, seed + 303 + idx * 131)).slice(0, 3);
+      const cn4Qs = aiPack?.cnVocab ? wrapShuffle(aiPack.cnVocab, 409) : pickCycleItems(vocabBank, 5, dateStr, 409);
+
+      const en1Qs = aiPack?.enGrammar ? wrapShuffle(aiPack.enGrammar, 44) : pickCycleItems(enGramBank, 5, dateStr, 44);
+      const en2Qs = aiPack?.enRead ? wrapShuffle(aiPack.enRead, 404) : pickCycleSingle(enReadBank, dateStr, 404).map((q, idx) => shuffleMcQuestion(q, seed + 404 + idx * 131));
+      const pickedSpellItems = aiPack?.enSpell ? aiPack.enSpell : pickCycleItems(spellBank, 3, dateStr, 33);
+      const extraSpellDeck = pickCycleItems(spellBank, 12, dateStr, 39)
+        .filter(x => !pickedSpellItems.some(p => String(p.word).toLowerCase() === String(x.word).toLowerCase()));
+      const dailyFlashcards = shuffleArrayDeterministic([...pickedSpellItems, ...extraSpellDeck].slice(0, 12), seed + 339);
       const en3Qs = pickedSpellItems.map((item) => ({
         q: `Look at the picture and listen: ${item.emoji} (${item.zh}). Spell the English word(s):`,
         type: 'text',
@@ -3684,20 +3707,20 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
         speakWord: item.word,
         explain: `${item.emoji}（${item.zh}）的正確英文串法是 "${item.word}"。`
       }));
-      const en4Qs = aiPack?.enLong ? aiPack.enLong : pickCycleSingle(enLongSets, dateStr, 405).slice(0, 3);
+      const en4Qs = aiPack?.enLong ? aiPack.enLong : pickCycleSingle(enLongBank, dateStr, 405).slice(0, 3);
 
       return {
         cn: [
-          { id: 'cn1', title: '🔍 課題一：部首辨析大師', desc: '40 題不重複輪詢／AI 全新出題：手、木、人、彳、口、心、言、水、艸、攴、日、目等部首', questions: cn1Qs },
-          { id: 'cn2', title: '🎭 課題二：情緒神態成語、量詞與修辭', desc: '35 題不重複輪詢／AI 全新出題：成語、量詞、比喻、擬人與排比', isIdiom: true, questions: cn2Qs },
-          { id: 'cn3', title: '📖 課題三：閱讀理解＋原文填充', desc: '10 篇不重複短文／AI 每日全新短文：找出原文四字詞語與文意重點', questions: cn3Qs },
-          { id: 'cn4', title: '🎯 課題四：課文重點詞語辨析（MC）', desc: '50 個小三核心詞語不重複輪詢／AI 全新四選一', questions: cn4Qs }
+          { id: 'cn1', title: '🔍 課題一：部首辨析大師', desc: `${radBank.length} 題（90 日零重複）／AI 全新出題：40 個小三必考部首全方位特訓`, questions: cn1Qs },
+          { id: 'cn2', title: '🎭 課題二：情緒神態成語、量詞與修辭', desc: `${idiomBank.length} 題（90 日零重複）／AI 全新出題：成語、量詞、比喻、擬人、排比與反義詞`, isIdiom: true, questions: cn2Qs },
+          { id: 'cn3', title: '📖 課題三：閱讀理解＋原文填充', desc: `${cnReadBank.length} 篇短文（90 日零重複）／AI 每日全新短文：找出原文四字詞語與文意重點`, questions: cn3Qs },
+          { id: 'cn4', title: '🎯 課題四：課文重點詞語辨析（MC）', desc: `${vocabBank.length} 題（90 日零重複）／AI 全新四選一：選詞填充、易錯字、搭配與書面語`, questions: cn4Qs }
         ],
         en: [
-          { id: 'en1', title: '⏰ Topic 1: Grammar Master (Tenses, Wh-/How & Prepositions)', desc: '45 題不重複輪詢／AI 全新 Grammar 特訓', questions: en1Qs },
-          { id: 'en2', title: '📰 Topic 2: Daily English Reading MC', desc: '8 篇海報通告不重複輪詢／AI 每日全新閱讀理解', questions: en2Qs },
-          { id: 'en3', title: '🍳 Topic 3: Daily Vocabulary & Spelling 串字', desc: '36 個小三必考詞彙圖卡發音＋親手串字挑戰（不重複輪詢）', isFood: true, foodItems: pickedSpellItems.length === 3 && aiPack?.enSpell ? [...pickedSpellItems, ...foodItems.slice(0, 9)] : foodItems, questions: en3Qs },
-          { id: 'en4', title: '✍️ Topic 4: Reading & Complete Sentences', desc: '8 篇電郵日記長答題不重複輪詢／AI 每日全新短文', questions: en4Qs }
+          { id: 'en1', title: '⏰ Topic 1: Grammar Master (Tenses, Wh-/How & Prepositions)', desc: `${enGramBank.length} 題（90 日零重複）／AI 全新 Grammar 特訓`, questions: en1Qs },
+          { id: 'en2', title: '📰 Topic 2: Daily English Reading MC', desc: `${enReadBank.length} 篇海報通告（90 日零重複）／AI 每日全新閱讀理解`, questions: en2Qs },
+          { id: 'en3', title: '🍳 Topic 3: Daily Vocabulary & Spelling 串字', desc: `${spellBank.length} 個小三必考詞彙（90 日零重複）：每日精選 12 張圖卡發音＋3 題親手串字`, isFood: true, foodItems: dailyFlashcards, questions: en3Qs },
+          { id: 'en4', title: '✍️ Topic 4: Reading & Complete Sentences', desc: `${enLongBank.length} 篇電郵日記長答題（90 日零重複）／AI 每日全新短文`, questions: en4Qs }
         ],
         math: [
           { id: 'm1', title: '✖️ 課題一：乘除、四位數加減與數理推理', desc: '8 種動態公式 365 日全自動不重複運算（須先手計輸入）', questions: pickCycleItems(mathT1, 3, dateStr, 711) },
