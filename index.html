@@ -364,18 +364,50 @@
     .wardrobe-item {
       border: 2px solid #e2e8f0;
       border-radius: 16px;
-      padding: 13px 10px;
+      padding: 12px 9px;
       text-align: center;
       background: #fff;
       cursor: pointer;
       box-shadow: 0 3.5px 0 #cbd5e1;
       transition: transform .13s ease, border-color .15s ease, background-color .15s ease;
+      position: relative;
     }
 
     .wardrobe-item:hover { transform: translateY(-2px); }
     .wardrobe-item.equipped { border-color: #6366f1; background: #eef2ff; box-shadow: 0 3.5px 0 #4338ca; }
     .wardrobe-item.unlocked { border-color: #34d399; }
-    .wardrobe-item.locked-item { opacity: .72; background: #f8fafc; }
+    .wardrobe-item.locked-item { opacity: .82; background: #f8fafc; }
+    .wardrobe-item.tier-gold { border-color: #f59e0b; }
+    .wardrobe-item.tier-diamond { border-color: #38bdf8; background: linear-gradient(180deg,#ffffff 0%,#f0f9ff 100%); }
+    .wardrobe-item.tier-mythic { border-color: #a855f7; background: linear-gradient(180deg,#ffffff 0%,#faf5ff 100%); box-shadow: 0 3.5px 0 #c084fc; }
+    .wardrobe-item.equipped.tier-mythic,
+    .wardrobe-item.equipped.tier-diamond,
+    .wardrobe-item.equipped.tier-gold { border-color: #6366f1; background: #eef2ff; box-shadow: 0 3.5px 0 #4338ca; }
+    .wardrobe-tier-badge {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+    }
+    .wardrobe-swatch {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      margin: 0 auto 6px;
+      border: 2.5px solid rgba(15,23,42,.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      box-shadow: inset 0 1px 4px rgba(255,255,255,.55);
+    }
+    .wardrobe-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 11px;
+    }
 
     /* ===== Grids & Helpers ===== */
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -1535,6 +1567,7 @@
   <script src="data/stories_90d.js"></script>
   <script src="data/cn_90d.js"></script>
   <script src="data/en_90d.js"></script>
+  <script src="data/wardrobe_200.js"></script>
   <script>
   (function () {
     'use strict';
@@ -3966,57 +3999,41 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
     }
 
     /* ==================== 6. 畫面渲染 ==================== */
-    const WARDROBE_CATALOG = {
+    const WARDROBE_FALLBACK = {
       pet: [
         { id: 'pet_lion', code: 'lion', name: '勇敢小獅子', emoji: '🦁', cost: 0 },
         { id: 'pet_bunny', code: 'bunny', name: '機靈小兔兔', emoji: '🐰', cost: 0 },
-        { id: 'pet_cat', code: 'cat', name: '乖巧小花貓', emoji: '🐱', cost: 0 },
-        { id: 'pet_panda', code: 'panda', name: '功夫小熊貓', emoji: '🐼', cost: 2 },
-        { id: 'pet_owl', code: 'owl', name: '博士小貓頭鷹', emoji: '🦉', cost: 4 },
-        { id: 'pet_fox', code: 'fox', name: '聰明小狐狸', emoji: '🦊', cost: 6 },
-        { id: 'pet_dragon', code: 'dragon', name: '智慧小恐龍', emoji: '🦖', cost: 10 },
-        { id: 'pet_dolphin', code: 'dolphin', name: '海洋小海豚', emoji: '🐬', cost: 14 },
-        { id: 'pet_unicorn', code: 'unicorn', name: '星光獨角獸', emoji: '🦄', cost: 20 }
+        { id: 'pet_cat', code: 'cat', name: '乖巧小花貓', emoji: '🐱', cost: 0 }
       ],
       hat: [
         { id: 'hat_none', code: 'none', name: '不戴帽子', emoji: '🚫', cost: 0 },
-        { id: 'hat_bow', code: 'bow', name: '甜美蝴蝶結', emoji: '🎀', cost: 0 },
-        { id: 'hat_cap', code: 'cap', name: '探險鴨舌帽', emoji: '🧢', cost: 2 },
-        { id: 'hat_beret', code: 'beret', name: '小畫家貝雷帽', emoji: '🎨', cost: 4 },
-        { id: 'hat_grad', code: 'grad', name: '小博士四方帽', emoji: '🎓', cost: 6 },
-        { id: 'hat_flower', code: 'flower', name: '春日小花環', emoji: '🌸', cost: 9 },
-        { id: 'hat_crown', code: 'crown', name: '黃金勇者皇冠', emoji: '👑', cost: 12 },
-        { id: 'hat_astro', code: 'astro', name: '太空探險頭盔', emoji: '🪐', cost: 16 },
-        { id: 'hat_wizard', code: 'wizard', name: '魔法星空帽', emoji: '🎩', cost: 22 }
+        { id: 'hat_bow', code: 'bow', name: '甜美蝴蝶結', emoji: '🎀', cost: 0 }
       ],
       glasses: [
-        { id: 'glasses_none', code: 'none', name: '不戴眼鏡', emoji: '🚫', cost: 0 },
-        { id: 'glasses_round', code: 'round', name: '學霸圓眼鏡', emoji: '👓', cost: 2 },
-        { id: 'glasses_cool', code: 'cool', name: '酷炫太陽鏡', emoji: '🕶️', cost: 5 },
-        { id: 'glasses_monocle', code: 'monocle', name: '小偵探單片鏡', emoji: '🧐', cost: 8 },
-        { id: 'glasses_star', code: 'star', name: '閃亮星探鏡', emoji: '🥽', cost: 12 },
-        { id: 'glasses_sparkle', code: 'sparkle', name: '星星閃亮眼', emoji: '✨', cost: 15 },
-        { id: 'glasses_hero', code: 'hero', name: '超能英雄眼罩', emoji: '🦸', cost: 18 }
+        { id: 'glasses_none', code: 'none', name: '不戴眼鏡', emoji: '🚫', cost: 0 }
       ],
       prop: [
-        { id: 'prop_book', code: 'book', name: '魔法故事書', emoji: '📘', cost: 0 },
-        { id: 'prop_pencil', code: 'pencil', name: '黃金神筆', emoji: '✏️', cost: 2 },
-        { id: 'prop_wand', code: 'wand', name: '星星魔法棒', emoji: '🪄', cost: 4 },
-        { id: 'prop_lantern', code: 'lantern', name: '中秋紅燈籠', emoji: '🏮', cost: 7 },
-        { id: 'prop_medal', code: 'medal', name: '金牌榮譽章', emoji: '🏅', cost: 10 },
-        { id: 'prop_guitar', code: 'guitar', name: '搖滾小結他', emoji: '🎸', cost: 13 },
-        { id: 'prop_trophy', code: 'trophy', name: '冠軍大獎盃', emoji: '🏆', cost: 16 },
-        { id: 'prop_rocket', code: 'rocket', name: '知識小火箭', emoji: '🚀', cost: 19 },
-        { id: 'prop_rainbow', code: 'rainbow', name: '彩虹許願星', emoji: '🌈', cost: 24 }
+        { id: 'prop_book', code: 'book', name: '魔法故事書', emoji: '📘', cost: 0 }
       ],
       bg: [
-        { id: 'bg_sunny', code: 'sunny', name: '暖陽金黃舞台', emoji: '☀️', grad: 'radial-gradient(circle at 50% 45%, #ffffff 0%, #fef3c7 70%, #fde68a 100%)', cost: 0 },
-        { id: 'bg_sky', code: 'sky', name: '晴空藍天白雲', emoji: '☁️', grad: 'radial-gradient(circle at 50% 45%, #ffffff 0%, #e0f2fe 70%, #bae6fd 100%)', cost: 3 },
-        { id: 'bg_forest', code: 'forest', name: '森林綠野仙蹤', emoji: '🌿', grad: 'radial-gradient(circle at 50% 45%, #ffffff 0%, #dcfce7 70%, #86efac 100%)', cost: 6 },
-        { id: 'bg_sakura', code: 'sakura', name: '櫻花粉紅城堡', emoji: '🌸', grad: 'radial-gradient(circle at 50% 45%, #ffffff 0%, #fce7f3 70%, #fbcfe8 100%)', cost: 10 },
-        { id: 'bg_galaxy', code: 'galaxy', name: '紫晶星空宇宙', emoji: '🌌', grad: 'radial-gradient(circle at 50% 45%, #f5f3ff 0%, #ddd6fe 70%, #c4b5fd 100%)', cost: 15 }
+        { id: 'bg_sunny', code: 'sunny', name: '暖陽金黃舞台', emoji: '☀️', grad: 'radial-gradient(circle at 50% 45%, #ffffff 0%, #fef3c7 70%, #fde68a 100%)', cost: 0 }
       ]
     };
+    const WARDROBE_CATALOG = (window.P3_WARDROBE_200 && Array.isArray(window.P3_WARDROBE_200.pet))
+      ? window.P3_WARDROBE_200
+      : WARDROBE_FALLBACK;
+
+    let wardrobeActiveCat = 'pet';
+    let wardrobeFilter = 'all'; // 'all' | 'unlocked' | 'locked' | 'epic'
+
+    function getWardrobeTier(cost) {
+      if (cost === 0) return { label: '🌱 初心免費', cls: '', badgeStyle: 'background:#dcfce7;color:#166534;' };
+      if (cost <= 80) return { label: '🥉 銅星精選', cls: '', badgeStyle: 'background:#ffedd5;color:#9a3412;' };
+      if (cost <= 220) return { label: '🥈 銀星進階', cls: '', badgeStyle: 'background:#e2e8f0;color:#334155;' };
+      if (cost <= 485) return { label: '🥇 金星大師', cls: 'tier-gold', badgeStyle: 'background:#fef3c7;color:#92400e;' };
+      if (cost < 900) return { label: '💎 鑽石史詩', cls: 'tier-diamond', badgeStyle: 'background:#e0f2fe;color:#0369a1;' };
+      return { label: '👑 傳說神話', cls: 'tier-mythic', badgeStyle: 'background:#f3e8ff;color:#6b21a8;' };
+    }
 
     function getTotalEarnedStars() {
       return Object.values(state.days).reduce((sum, d) => {
@@ -4059,17 +4076,50 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
       const petObj = WARDROBE_CATALOG.pet.find(x => x.code === b.pet) || WARDROBE_CATALOG.pet[0];
       const bgObj = WARDROBE_CATALOG.bg.find(x => x.code === b.bg) || WARDROBE_CATALOG.bg[0];
       const sections = [
-        { key: 'pet', title: '🐾 1. 選擇學習夥伴（共 9 位）' },
-        { key: 'hat', title: '🎩 2. 勇者頭飾帽子（共 9 款）' },
-        { key: 'glasses', title: '👓 3. 智慧眼鏡與眼飾（共 7 款）' },
-        { key: 'prop', title: '🪄 4. 隨身魔法法寶（共 9 款）' },
-        { key: 'bg', title: '🌈 5. 夢幻舞台背景（共 5 款）' }
+        { key: 'pet', short: '🐾 學習夥伴', title: `🐾 1. 選擇學習夥伴（共 ${WARDROBE_CATALOG.pet.length} 位）` },
+        { key: 'hat', short: '🎩 頭飾帽子', title: `🎩 2. 勇者頭飾帽子（共 ${WARDROBE_CATALOG.hat.length} 款）` },
+        { key: 'glasses', short: '👓 眼鏡眼飾', title: `👓 3. 智慧眼鏡與眼飾（共 ${WARDROBE_CATALOG.glasses.length} 款）` },
+        { key: 'prop', short: '🪄 魔法法寶', title: `🪄 4. 隨身魔法法寶（共 ${WARDROBE_CATALOG.prop.length} 款）` },
+        { key: 'bg', short: '🌈 舞台背景', title: `🌈 5. 夢幻舞台背景（共 ${WARDROBE_CATALOG.bg.length} 款）` }
       ];
 
-      const totalItems = Object.values(WARDROBE_CATALOG).reduce((s, arr) => s + arr.length, 0);
-      const unlockedCount = Object.values(WARDROBE_CATALOG).flat().filter(
-        it => it.cost === 0 || b.unlockedItems.includes(it.id) || totalStars >= it.cost
-      ).length;
+      const allFlat = Object.values(WARDROBE_CATALOG).flat();
+      const totalItems = allFlat.length;
+      const isItemUnlocked = (it) => it.cost === 0 || b.unlockedItems.includes(it.id) || totalStars >= it.cost;
+      const unlockedCount = allFlat.filter(isItemUnlocked).length;
+
+      // 找出下一個最接近的未解鎖星星目標
+      const nextTarget = allFlat
+        .filter(it => !isItemUnlocked(it))
+        .sort((a, c) => a.cost - c.cost)[0] || null;
+      const nextGoalHtml = nextTarget
+        ? (() => {
+            const pct = Math.min(100, Math.round((totalStars / nextTarget.cost) * 100));
+            return `
+              <div style="background:#fff;border-radius:14px;padding:10px 12px;border:2px solid #c7d2fe;margin-top:8px;font-size:12.5px;">
+                <div class="row between" style="margin-bottom:5px;">
+                  <strong>🎯 下一個解鎖目標：${nextTarget.emoji} ${esc(nextTarget.name)}</strong>
+                  <span class="tag num" style="background:#eef2ff;color:#4338ca;">還差 ${nextTarget.cost - totalStars} ⭐（需 ${nextTarget.cost} ⭐）</span>
+                </div>
+                <div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+                  <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#6366f1,#a855f7);border-radius:999px;"></div>
+                </div>
+              </div>
+            `;
+          })()
+        : `<div style="background:#dcfce7;border-radius:14px;padding:10px 12px;border:2px solid #86efac;margin-top:8px;font-size:13px;font-weight:800;color:#166534;">🏆 太傳奇了！全部 ${totalItems} 款造型已完全制霸！</div>`;
+
+      const visibleSections = wardrobeActiveCat === 'all'
+        ? sections
+        : sections.filter(s => s.key === wardrobeActiveCat);
+
+      const filterItems = (items) => items.filter(it => {
+        const u = isItemUnlocked(it);
+        if (wardrobeFilter === 'unlocked') return u;
+        if (wardrobeFilter === 'locked') return !u;
+        if (wardrobeFilter === 'epic') return it.cost >= 500;
+        return true;
+      });
 
       document.getElementById('wardrobe-content').innerHTML = `
         <div class="card hero-banner">
@@ -4078,46 +4128,81 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
               ${renderBuddyAvatarHTML(false)}
               <strong style="font-size:18px;color:#78350f;display:block;">夥伴：${esc(petObj.name)}</strong>
               <span class="tag ok num" style="margin-top:6px;">⭐ 累積星數：${totalStars} 顆 · 已解鎖 ${unlockedCount} / ${totalItems} 款</span>
-              <div style="margin-top:10px;">
-                <button type="button" class="btn btn-amber btn-sm" data-action="buddy-cheer">🔊 讓夥伴為我打氣</button>
+              <div class="row" style="justify-content:center;margin-top:10px;gap:8px;">
+                <button type="button" class="btn btn-amber btn-sm" data-action="buddy-cheer">🔊 夥伴打氣</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-action="wardrobe-random">🎲 隨機換裝</button>
               </div>
             </div>
             <div>
-              <h2 style="margin:0 0 8px;color:#78350f;font-size:20px;">👗 學習夥伴造型屋（豪華擴充版）</h2>
-              <p style="font-size:13.5px;color:#92400e;margin:0 0 12px;">
-                共有 <strong>${totalItems} 款</strong>夥伴、帽子、眼鏡、法寶與舞台背景！每天完成閱讀室與中、英、數任務累積「⭐ 星星」即可免費解鎖！
+              <h2 style="margin:0 0 6px;color:#78350f;font-size:20px;">👗 學習夥伴造型屋（${totalItems} 款榮耀典藏版）</h2>
+              <p style="font-size:13px;color:#92400e;margin:0 0 8px;">
+                收錄 <strong>${totalItems} 款</strong>夥伴、頭飾、眼飾、法寶與舞台背景！由 <strong>15 ⭐ 銅星精選</strong>一路挑戰至 <strong>1,200 ⭐ 傳說神話</strong>，持續每日闖關累積星星即可免費解鎖！
               </p>
-              <div style="background:#fff;border-radius:14px;padding:11px 13px;border:2px solid #fcd34d;font-size:13px;">
+              <div style="background:#fff;border-radius:14px;padding:9px 12px;border:2px solid #fcd34d;font-size:12.5px;">
                 💡 <strong>小提示：</strong>解鎖造型只看累積獲得的星星數量，<strong>絕不會扣除</strong>你的 HK$<span class="num">${state.vaultHKD.toFixed(2)}</span> 零用錢金庫喔！
               </div>
+              ${nextGoalHtml}
             </div>
           </div>
         </div>
-        ${sections.map(sec => `
-          <div class="card">
-            <h3 style="margin:0 0 10px;font-size:16px;">${sec.title}</h3>
-            <div class="grid-3">
-              ${WARDROBE_CATALOG[sec.key].map(item => {
-                const isEquipped = b[sec.key] === item.code;
-                const isUnlocked = item.cost === 0 || b.unlockedItems.includes(item.id) || totalStars >= item.cost;
-                return `
-                  <div class="wardrobe-item ${isEquipped ? 'equipped' : (isUnlocked ? 'unlocked' : 'locked-item')}"
-                    data-action="equip-wardrobe" data-param="${sec.key}|${item.id}">
-                    <div style="font-size:34px;margin-bottom:4px;">${item.emoji}</div>
-                    <strong style="font-size:14px;display:block;">${esc(item.name)}</strong>
-                    <div style="margin-top:6px;">
-                      ${isEquipped
-                        ? '<span class="tag ok">✅ 穿戴中</span>'
-                        : (isUnlocked
-                          ? '<span class="tag" style="background:#e0e7ff;color:#3730a3;">點擊換上</span>'
-                          : `<span class="tag num">🔒 需累積 ${item.cost} ⭐</span>`)}
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
+
+        <div class="card" style="padding:14px 16px;">
+          <div class="row" style="gap:7px;margin-bottom:10px;">
+            ${sections.map(sec => {
+              const cnt = WARDROBE_CATALOG[sec.key].length;
+              const uCnt = WARDROBE_CATALOG[sec.key].filter(isItemUnlocked).length;
+              const active = wardrobeActiveCat === sec.key;
+              return `<button type="button" class="btn btn-sm ${active ? 'btn-primary' : 'btn-ghost'}" data-action="wardrobe-cat" data-param="${sec.key}">${sec.short} <span class="num">(${uCnt}/${cnt})</span></button>`;
+            }).join('')}
+            <button type="button" class="btn btn-sm ${wardrobeActiveCat === 'all' ? 'btn-primary' : 'btn-ghost'}" data-action="wardrobe-cat" data-param="all">✨ 全部 (${totalItems})</button>
           </div>
-        `).join('')}
+          <div class="row" style="gap:6px;">
+            <span style="font-size:12.5px;font-weight:800;color:var(--muted);">篩選：</span>
+            <button type="button" class="btn btn-sm ${wardrobeFilter === 'all' ? 'btn-amber' : 'btn-ghost'}" data-action="wardrobe-filter" data-param="all">全部款式</button>
+            <button type="button" class="btn btn-sm ${wardrobeFilter === 'unlocked' ? 'btn-math' : 'btn-ghost'}" data-action="wardrobe-filter" data-param="unlocked">✅ 已解鎖 (${unlockedCount})</button>
+            <button type="button" class="btn btn-sm ${wardrobeFilter === 'locked' ? 'btn-en' : 'btn-ghost'}" data-action="wardrobe-filter" data-param="locked">🔒 未解鎖 (${totalItems - unlockedCount})</button>
+            <button type="button" class="btn btn-sm ${wardrobeFilter === 'epic' ? 'btn-cn' : 'btn-ghost'}" data-action="wardrobe-filter" data-param="epic">👑 鑽石／傳說 (500+⭐)</button>
+          </div>
+        </div>
+
+        ${visibleSections.map(sec => {
+          const items = filterItems(WARDROBE_CATALOG[sec.key]);
+          return `
+            <div class="card">
+              <div class="row between" style="margin-bottom:10px;">
+                <h3 style="margin:0;font-size:16px;">${sec.title}</h3>
+                <span class="tag num">顯示 ${items.length} 款</span>
+              </div>
+              ${items.length === 0
+                ? `<div style="text-align:center;padding:24px 12px;color:var(--muted);font-size:13.5px;">目前篩選條件下未有款式，可切換上方篩選按鈕查看其他造型！</div>`
+                : `<div class="wardrobe-grid">
+                    ${items.map(item => {
+                      const isEquipped = b[sec.key] === item.code;
+                      const isUnlocked = isItemUnlocked(item);
+                      const tier = getWardrobeTier(item.cost);
+                      const visualHtml = sec.key === 'bg'
+                        ? `<div class="wardrobe-swatch" style="background:${item.grad};">${item.emoji}</div>`
+                        : `<div style="font-size:34px;margin-bottom:3px;line-height:1.15;">${item.emoji}</div>`;
+                      return `
+                        <div class="wardrobe-item ${tier.cls} ${isEquipped ? 'equipped' : (isUnlocked ? 'unlocked' : 'locked-item')}"
+                          data-action="equip-wardrobe" data-param="${sec.key}|${item.id}">
+                          <div><span class="wardrobe-tier-badge" style="${tier.badgeStyle}">${tier.label}</span></div>
+                          ${visualHtml}
+                          <strong style="font-size:13.5px;display:block;line-height:1.25;">${esc(item.name)}</strong>
+                          <div style="margin-top:6px;">
+                            ${isEquipped
+                              ? '<span class="tag ok">✅ 穿戴中</span>'
+                              : (isUnlocked
+                                ? '<span class="tag" style="background:#e0e7ff;color:#3730a3;">點擊換上</span>'
+                                : `<span class="tag num">🔒 需 ${item.cost} ⭐</span>`)}
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>`}
+            </div>
+          `;
+        }).join('')}
       `;
     }
 
@@ -5760,6 +5845,37 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
           }
           SFX.pop();
           speakHK(`我係你嘅學習夥伴${petObj.name}！今日一齊努力答啱題目、賺取星星同零用錢啦，加油！`, 'zh-HK');
+          break;
+        }
+
+        case 'wardrobe-cat':
+          wardrobeActiveCat = param || 'pet';
+          SFX.tap();
+          renderWardrobeView();
+          break;
+
+        case 'wardrobe-filter':
+          wardrobeFilter = param || 'all';
+          SFX.tap();
+          renderWardrobeView();
+          break;
+
+        case 'wardrobe-random': {
+          const totalStars = getTotalEarnedStars();
+          ['pet', 'hat', 'glasses', 'prop', 'bg'].forEach(cat => {
+            const pool = (WARDROBE_CATALOG[cat] || []).filter(
+              it => it.cost === 0 || state.buddy.unlockedItems.includes(it.id) || totalStars >= it.cost
+            );
+            if (pool.length) {
+              const pick = pool[Math.floor(Math.random() * pool.length)];
+              state.buddy[cat] = pick.code;
+              if (!state.buddy.unlockedItems.includes(pick.id)) state.buddy.unlockedItems.push(pick.id);
+            }
+          });
+          saveState();
+          renderWardrobeView();
+          SFX.correct();
+          showToast('🎲 已從已解鎖款式隨機換上新造型！');
           break;
         }
 
