@@ -575,6 +575,88 @@
       padding: 2px 8px;
       border-radius: 999px;
     }
+    .pth-tone-tile {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 78px;
+      height: 54px;
+      padding: 4px 12px;
+      border-radius: 14px;
+      border: 2.5px solid #cbd5e1;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, .16);
+      transition: transform .12s ease, box-shadow .12s ease;
+      line-height: 1.1;
+    }
+    .pth-tone-tile:active { cursor: grabbing; transform: scale(.96); }
+    .pth-tone-tile.selected {
+      transform: translateY(-3px) scale(1.06);
+      box-shadow: 0 0 0 3.5px #4f46e5, 0 5px 0 rgba(79, 70, 229, .35);
+    }
+    .pth-tone-mark {
+      font-size: 24px;
+      font-weight: 900;
+      font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
+      line-height: 1;
+    }
+    .pth-tone-sub {
+      font-size: 11px;
+      font-weight: 800;
+      margin-top: 2px;
+      opacity: .9;
+    }
+    .pth-tone-slot {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 68px;
+      min-height: 48px;
+      padding: 4px 10px;
+      border-radius: 13px;
+      border: 2.5px dashed #94a3b8;
+      background: #f8fafc;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform .12s ease, border-color .12s ease, background-color .12s ease;
+    }
+    .pth-tone-slot.drag-over {
+      border-color: #4f46e5;
+      border-style: solid;
+      background: #e0e7ff;
+      transform: scale(1.08);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, .28);
+    }
+    .pth-tone-slot.filled { border-style: solid; }
+    .pth-tone-slot.ok {
+      border-color: #10b981 !important;
+      background: #dcfce7 !important;
+      color: #166534 !important;
+    }
+    .pth-tone-slot.err {
+      border-color: #ef4444 !important;
+      background: #fee2e2 !important;
+      color: #b91c1c !important;
+    }
+    .pth-tone-py {
+      font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
+      font-size: 20px;
+      font-weight: 900;
+      line-height: 1.15;
+    }
+    .pth-tone-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      opacity: .85;
+      margin-top: 1px;
+    }
 
     /* ===== Grids & Helpers ===== */
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -4499,10 +4581,10 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
           <div class="row between" style="gap:10px;">
             <div>
               <div class="row" style="gap:8px;margin-bottom:4px;">
-                <strong style="font-size:17px;color:#0f766e;">🗣️ 特別任務：普通話韻母拼對（第 3–5 課）</strong>
+                <strong style="font-size:17px;color:#0f766e;">🗣️ 特別任務：普通話韻母拼對＋聲調辨析</strong>
                 <span class="tag" style="background:#ccfbf1;color:#115e59;">🎯 特別練習 · 不計零用錢 · 可無限重複</span>
               </div>
-              <p style="font-size:13px;color:#155e75;margin:0;">把單韻母（a o e i u ü）與複韻母（ai ei ao ou / an en ang eng ong）拖放拼對到空位中，附普通話發音！</p>
+              <p style="font-size:13px;color:#155e75;margin:0;">Drag & Drop 拖放練習：第 3–5 課單／複韻母拼對 ＋ 全卷 43 詞四聲與輕聲辨析（附標準普通話發音）！</p>
             </div>
             <button type="button" class="btn btn-primary" style="flex-shrink:0;">進入普通話特訓 ➔</button>
           </div>
@@ -5930,20 +6012,24 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
       document.getElementById('modal-hw-review')?.classList.add('hidden');
     }
 
-    /* ==================== 10.5 特別任務：普通話韻母拼對（第 3–5 課，無零用錢・可無限重複） ==================== */
+    /* ==================== 10.5 特別任務：普通話韻母拼對＋聲調辨析（無零用錢・可無限重複） ==================== */
     const pthState = {
-      mode: 'sec3', // 'sec3' | 'sec4' | 'sec5' | 'mix'
+      mode: 'sec3', // 'sec3' | 'sec4' | 'sec5' | 'mix' | 'tone2' | 'tone345' | 'toneAll'
       words: [],
       finals: [],
-      answers: {},       // slotKey ("wordId|partIdx") -> placed final string
+      answers: {},       // slotKey ("wordId|partIdx") -> placed final string OR tone id ('1'|'2'|'3'|'4'|'0')
       checked: false,
       showAnswers: false,
       selectedFinal: null,
       practiceRounds: 0
     };
 
+    function isPthToneMode(mode = pthState.mode) {
+      return mode === 'tone2' || mode === 'tone345' || mode === 'toneAll';
+    }
+
     function getPthConfig() {
-      return window.P3_PTH_SPECIAL || { TILE_COLORS: {}, SECTIONS: [] };
+      return window.P3_PTH_SPECIAL || { TILE_COLORS: {}, TONE_DEFS: [], SECTIONS: [], TONE_BANK_SEC2: [], TONE_BANK_345: [], TONE_BANK_ALL: [] };
     }
 
     function shuffleCopy(arr) {
@@ -5963,13 +6049,22 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
       pthState.showAnswers = false;
       pthState.selectedFinal = null;
 
-      if (mode === 'mix') {
+      if (mode === 'tone2') {
+        const list = cfg.TONE_BANK_SEC2 || [];
+        pthState.words = shouldShuffle ? shuffleCopy(list) : list.slice();
+        pthState.finals = [];
+      } else if (mode === 'tone345') {
+        const list = cfg.TONE_BANK_345 || [];
+        pthState.words = shuffleCopy(list).slice(0, 10);
+        pthState.finals = [];
+      } else if (mode === 'toneAll') {
+        const list = cfg.TONE_BANK_ALL || [];
+        pthState.words = shuffleCopy(list).slice(0, 10);
+        pthState.finals = [];
+      } else if (mode === 'mix') {
         const allWords = cfg.SECTIONS.flatMap(s => s.words.map(w => ({ ...w, _secBadge: s.badge })));
-        const picked = shuffleCopy(allWords).slice(0, 8);
-        pthState.words = picked;
-        // 匯集所有相關韻母（依 3-5 課順序排列，確保答案一定在列）
-        const order = ['a', 'o', 'e', 'i', 'u', 'ü', 'ai', 'ei', 'ao', 'ou', 'an', 'en', 'ang', 'eng', 'ong'];
-        pthState.finals = order;
+        pthState.words = shuffleCopy(allWords).slice(0, 8);
+        pthState.finals = ['a', 'o', 'e', 'i', 'u', 'ü', 'ai', 'ei', 'ao', 'ou', 'an', 'en', 'ang', 'eng', 'ong'];
       } else {
         const sec = cfg.SECTIONS.find(s => s.id === mode) || cfg.SECTIONS[0];
         if (!sec) {
@@ -5984,11 +6079,19 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
 
     function getPthSlotKeys() {
       const keys = [];
-      pthState.words.forEach(w => {
-        w.parts.forEach((p, idx) => {
-          if (p.ans) keys.push({ key: `${w.id}|${idx}`, ans: p.ans, word: w, part: p });
+      if (isPthToneMode()) {
+        pthState.words.forEach(w => {
+          (w.toneParts || []).forEach((tp, idx) => {
+            keys.push({ key: `${w.id}|${idx}`, ans: tp.ansTone, word: w, part: tp });
+          });
         });
-      });
+      } else {
+        pthState.words.forEach(w => {
+          (w.parts || []).forEach((p, idx) => {
+            if (p.ans) keys.push({ key: `${w.id}|${idx}`, ans: p.ans, word: w, part: p });
+          });
+        });
+      }
       return keys;
     }
 
@@ -5998,6 +6101,7 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
       const cfg = getPthConfig();
       if (!pthState.words.length) loadPthMode(pthState.mode, false);
 
+      const toneMode = isPthToneMode();
       const curSec = cfg.SECTIONS.find(s => s.id === pthState.mode);
       const slots = getPthSlotKeys();
       const totalBlanks = slots.length;
@@ -6009,58 +6113,204 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
         const c = cfg.TILE_COLORS[f] || { bg: '#f1f5f9', border: '#94a3b8', text: '#0f172a' };
         return `background:${c.bg};border-color:${c.border};color:${c.text};`;
       };
+      const getToneDef = (id) => (cfg.TONE_DEFS || []).find(t => t.id === id) || null;
+      const selectedToneDef = toneMode ? getToneDef(pthState.selectedFinal) : null;
 
-      const modeTitle = pthState.mode === 'mix'
-        ? '🔥 綜合挑戰：第 3–5 課全部韻母隨機 8 詞'
-        : (curSec ? curSec.title : '普通話韻母拼對');
-      const modeDesc = pthState.mode === 'mix'
-        ? '從第 3 至 5 課共 34 個詞語隨機抽出 8 題，把正確韻母拖放到空位中（每次按「亂序再練」都會換全新組合）！'
-        : (curSec ? curSec.desc : '');
+      let modeTitle = '普通話特訓';
+      let modeDesc = '';
+      if (pthState.mode === 'tone2') {
+        modeTitle = '🎵 1. 聲調辨析：卷頭重點 10 詞（大家、缺人、冠軍、葡萄…）';
+        modeDesc = '按 🔊 聽標準普通話發音，把正確聲調（1聲 ˉ / 2聲 ˊ / 3聲 ˇ / 4聲 ˋ / 輕聲 ·）拖放到每個拼音上！';
+      } else if (pthState.mode === 'tone345') {
+        modeTitle = '🎵 2. 聲調辨析：第 3–5 課字詞（隨機 10 詞，含輕聲）';
+        modeDesc = '從第 3–5 課 33 個詞語隨機抽出 10 詞練習四聲與輕聲（如：了不起、怎麼辦、房子），按「亂序再練」抽新組合！';
+      } else if (pthState.mode === 'toneAll') {
+        modeTitle = '🔥 3. 全卷 43 詞聲調綜合挑戰（隨機 10 詞）';
+        modeDesc = '涵蓋整份溫習紙全部 43 個詞語！聆聽並拖放正確聲調，無零用錢可無限反覆重溫！';
+      } else if (pthState.mode === 'mix') {
+        modeTitle = '🔥 韻母綜合挑戰：第 3–5 課全部韻母隨機 8 詞';
+        modeDesc = '從第 3 至 5 課共 34 個詞語隨機抽出 8 題，把正確韻母拖放到空位中（每次按「亂序再練」換新組合）！';
+      } else if (curSec) {
+        modeTitle = curSec.title;
+        modeDesc = curSec.desc;
+      }
+
+      const dockHtml = toneMode
+        ? `
+          <div class="pth-dock" id="pth-dock">
+            <div class="row between" style="gap:8px;">
+              <strong style="font-size:14.5px;color:#0369a1;">🎵 聲調積木盒（按住拖放到下方拼音格上，或點擊選取再點拼音）：</strong>
+              <span style="font-size:12px;font-weight:800;color:#475569;">
+                ${selectedToneDef ? `👉 已選取「<span style="color:#4f46e5;font-size:14px;">${esc(selectedToneDef.label)} (${esc(selectedToneDef.mark)})</span>」：點拼音即可加上聲調` : '提示：點擊已標調的拼音格可清除重選'}
+              </span>
+            </div>
+            <div class="pth-tile-bank">
+              ${(cfg.TONE_DEFS || []).map(td => `
+                <div class="pth-tone-tile ${pthState.selectedFinal === td.id ? 'selected' : ''}"
+                  data-pth-tile="${esc(td.id)}"
+                  style="background:${td.bg};border-color:${td.border};color:${td.text};"
+                  role="button" tabindex="0" aria-label="${esc(td.label)}">
+                  <span class="pth-tone-mark">${esc(td.mark)}</span>
+                  <span class="pth-tone-sub">${esc(td.label)} (${esc(td.example)})</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `
+        : `
+          <div class="pth-dock" id="pth-dock">
+            <div class="row between" style="gap:8px;">
+              <strong style="font-size:14.5px;color:#0369a1;">🧩 韻母積木盒（按住拖放到下方空位，或點擊選取後再點空位）：</strong>
+              <span style="font-size:12px;font-weight:800;color:#475569;">
+                ${pthState.selectedFinal ? `👉 已選取「<span style="color:#4f46e5;font-size:14px;">${esc(pthState.selectedFinal)}</span>」：點空位即可放入` : '提示：點擊已填的空位可移除'}
+              </span>
+            </div>
+            <div class="pth-tile-bank">
+              ${pthState.finals.map(f => `
+                <div class="pth-tile ${pthState.selectedFinal === f ? 'selected' : ''}"
+                  data-pth-tile="${esc(f)}" style="${tileStyle(f)}" role="button" tabindex="0" aria-label="韻母 ${esc(f)}">
+                  ${esc(f)}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+
+      const wordsHtml = toneMode
+        ? pthState.words.map((w, wIdx) => {
+            const tps = w.toneParts || [];
+            const cardOk = pthState.checked && tps.every((tp, idx) => pthState.answers[`${w.id}|${idx}`] === tp.ansTone);
+            const cardErr = pthState.checked && tps.some((tp, idx) => pthState.answers[`${w.id}|${idx}`] !== tp.ansTone);
+            return `
+              <div class="pth-word-card ${cardOk ? 'all-ok' : (cardErr ? 'has-err' : '')}">
+                <div class="row between" style="margin-bottom:4px;">
+                  <span class="tag num" style="font-size:11px;padding:2px 7px;">${w._secBadge ? esc(w._secBadge) + ' · ' : ''}第 ${wIdx + 1} 題</span>
+                  <div class="row" style="gap:5px;">
+                    ${(cardOk || pthState.showAnswers) ? `<span class="pth-full-reveal">${esc(w.fullPinyin)}</span>` : ''}
+                    <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:12px;"
+                      data-action="pth-speak-word" data-param="${esc(w.speak || w.word)}">🔊 普通話</button>
+                  </div>
+                </div>
+                <div class="pth-syllables">
+                  ${tps.map((tp, pIdx) => {
+                    const slotKey = `${w.id}|${pIdx}`;
+                    const val = pthState.answers[slotKey] || '';
+                    const td = val ? getToneDef(val) : null;
+                    const displayPy = val ? cfg.applyTone(tp.plain, val) : tp.plain;
+                    const isOk = pthState.checked && val === tp.ansTone;
+                    const isErr = pthState.checked && val !== tp.ansTone;
+                    const filledStyle = td && !isOk && !isErr ? `background:${td.bg};border-color:${td.border};color:${td.text};` : '';
+                    return `
+                      <div class="pth-syl">
+                        <div class="pth-tone-slot ${val ? 'filled' : ''} ${isOk ? 'ok' : (isErr ? 'err' : '')}"
+                          style="${filledStyle}"
+                          data-pth-slot="${esc(slotKey)}"
+                          data-action="pth-slot-tap"
+                          data-param="${esc(slotKey)}"
+                          title="${val ? '點擊移除或拖入新聲調覆蓋' : '拖放聲調到此拼音上'}">
+                          <span class="pth-tone-py">${esc(displayPy)}</span>
+                          <span class="pth-tone-tag">${td ? esc(td.short) : '拖入聲調'}</span>
+                        </div>
+                        <div class="pth-hanzi">${esc(tp.ch)}</div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')
+        : pthState.words.map((w, wIdx) => {
+            const blanks = (w.parts || []).map((p, idx) => ({ p, idx, key: `${w.id}|${idx}` })).filter(x => Boolean(x.p.ans));
+            const cardOk = pthState.checked && blanks.every(b => pthState.answers[b.key] === b.p.ans);
+            const cardErr = pthState.checked && blanks.some(b => pthState.answers[b.key] !== b.p.ans);
+            return `
+              <div class="pth-word-card ${cardOk ? 'all-ok' : (cardErr ? 'has-err' : '')}">
+                <div class="row between" style="margin-bottom:4px;">
+                  <span class="tag num" style="font-size:11px;padding:2px 7px;">${w._secBadge ? esc(w._secBadge) + ' · ' : ''}第 ${wIdx + 1} 題</span>
+                  <div class="row" style="gap:5px;">
+                    ${(cardOk || pthState.showAnswers) ? `<span class="pth-full-reveal">${esc(w.fullPinyin)}</span>` : ''}
+                    <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:12px;"
+                      data-action="pth-speak-word" data-param="${esc(w.speak || w.word)}">🔊 普通話</button>
+                  </div>
+                </div>
+                <div class="pth-syllables">
+                  ${(w.parts || []).map((p, pIdx) => {
+                    if (!p.ans) {
+                      return `
+                        <div class="pth-syl">
+                          <div class="pth-py-row"><span class="pth-shown">${esc(p.shown)}</span></div>
+                          <div class="pth-hanzi">${esc(p.ch)}</div>
+                        </div>
+                      `;
+                    }
+                    const slotKey = `${w.id}|${pIdx}`;
+                    const val = pthState.answers[slotKey] || '';
+                    const isOk = pthState.checked && val === p.ans;
+                    const isErr = pthState.checked && val !== p.ans;
+                    const filledStyle = val && !isOk && !isErr ? tileStyle(val) : '';
+                    return `
+                      <div class="pth-syl">
+                        <div class="pth-py-row">
+                          ${p.pre ? `<span class="pth-pre">${esc(p.pre)}</span>` : ''}
+                          <span class="pth-slot ${val ? 'filled' : ''} ${isOk ? 'ok' : (isErr ? 'err' : '')}"
+                            style="${filledStyle}"
+                            data-pth-slot="${esc(slotKey)}"
+                            data-action="pth-slot-tap"
+                            data-param="${esc(slotKey)}"
+                            title="${val ? '點擊移除或拖入新韻母覆蓋' : '拖放韻母到此處'}">
+                            ${val ? esc(val) : '___'}
+                          </span>
+                        </div>
+                        <div class="pth-hanzi">${esc(p.ch)}</div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }).join('');
 
       box.innerHTML = `
         <div class="card pth-banner">
           <div class="row between" style="gap:8px;margin-bottom:8px;">
             <div>
               <div class="row" style="gap:8px;margin-bottom:4px;">
-                <h2 style="margin:0;font-size:20px;color:#0f766e;">🗣️ 特別任務：普通話韻母拼對特訓</h2>
+                <h2 style="margin:0;font-size:20px;color:#0f766e;">🗣️ 特別任務：普通話韻母拼對＋聲調辨析</h2>
                 <span class="tag" style="background:#ccfbf1;color:#115e59;">🎯 特別練習 · 無零用錢 · 可無限重複</span>
               </div>
               <p style="font-size:13px;color:#155e75;margin:0;">
-                對照溫習紙 <strong>第 3 至 5 課（單韻母＋複韻母）</strong>：直接<strong>拖放（Drag & Drop）</strong>下方彩色韻母卡到空位，或先點選韻母卡再點空位；按每個詞語的 <strong>🔊</strong> 可聽普通話發音！
+                完整覆蓋溫習紙 <strong>第 3–5 課韻母拼對</strong> 及 <strong>全卷 43 詞聲調辨析（1–4 聲＋輕聲）</strong>！支援手指／滑鼠 Drag & Drop 拖放或點擊作答，按 <strong>🔊</strong> 可聽普通話發音！
               </p>
             </div>
             <div class="row" style="gap:6px;">
-              <span class="tag num" style="background:#fff;color:#0f766e;">已填 ${filledCount} / ${totalBlanks} 空位</span>
+              <span class="tag num" style="background:#fff;color:#0f766e;">已填 ${filledCount} / ${totalBlanks} 格</span>
               ${pthState.practiceRounds > 0 ? `<span class="tag ok num">🏅 本次全對完成 ${pthState.practiceRounds} 輪</span>` : ''}
             </div>
           </div>
 
-          <div class="row" style="gap:7px;margin-top:10px;">
-            ${cfg.SECTIONS.map(sec => `
-              <button type="button" class="btn btn-sm ${pthState.mode === sec.id ? 'btn-primary' : 'btn-ghost'}"
-                data-action="pth-tab" data-param="${sec.id}">${esc(sec.shortTitle)}</button>
-            `).join('')}
-            <button type="button" class="btn btn-sm ${pthState.mode === 'mix' ? 'btn-amber' : 'btn-ghost'}"
-              data-action="pth-tab" data-param="mix">🔥 綜合挑戰 (3–5 課隨機)</button>
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+            <div class="row" style="gap:6px;">
+              <span style="font-size:12.5px;font-weight:900;color:#0f766e;min-width:96px;">🧩 韻母拼對：</span>
+              ${cfg.SECTIONS.map(sec => `
+                <button type="button" class="btn btn-sm ${pthState.mode === sec.id ? 'btn-primary' : 'btn-ghost'}"
+                  data-action="pth-tab" data-param="${sec.id}">${esc(sec.shortTitle)}</button>
+              `).join('')}
+              <button type="button" class="btn btn-sm ${pthState.mode === 'mix' ? 'btn-amber' : 'btn-ghost'}"
+                data-action="pth-tab" data-param="mix">🔥 韻母綜合 (隨機8詞)</button>
+            </div>
+            <div class="row" style="gap:6px;">
+              <span style="font-size:12.5px;font-weight:900;color:#7e22ce;min-width:96px;">🎵 聲調辨析：</span>
+              <button type="button" class="btn btn-sm ${pthState.mode === 'tone2' ? 'btn-primary' : 'btn-ghost'}"
+                data-action="pth-tab" data-param="tone2">🎵 卷頭重點 10 詞</button>
+              <button type="button" class="btn btn-sm ${pthState.mode === 'tone345' ? 'btn-primary' : 'btn-ghost'}"
+                data-action="pth-tab" data-param="tone345">🎵 第 3–5 課 (隨機10詞)</button>
+              <button type="button" class="btn btn-sm ${pthState.mode === 'toneAll' ? 'btn-amber' : 'btn-ghost'}"
+                data-action="pth-tab" data-param="toneAll">🔥 全卷 43 詞聲調挑戰</button>
+            </div>
           </div>
         </div>
 
-        <div class="pth-dock" id="pth-dock">
-          <div class="row between" style="gap:8px;">
-            <strong style="font-size:14.5px;color:#0369a1;">🧩 韻母積木盒（按住拖放到下方空位，或點擊選取後再點空位）：</strong>
-            <span style="font-size:12px;font-weight:800;color:#475569;">
-              ${pthState.selectedFinal ? `👉 已選取「<span style="color:#4f46e5;font-size:14px;">${esc(pthState.selectedFinal)}</span>」：點空位即可放入` : '提示：點擊已填的空位可移除'}
-            </span>
-          </div>
-          <div class="pth-tile-bank">
-            ${pthState.finals.map(f => `
-              <div class="pth-tile ${pthState.selectedFinal === f ? 'selected' : ''}"
-                data-pth-tile="${esc(f)}" style="${tileStyle(f)}" role="button" tabindex="0" aria-label="韻母 ${esc(f)}">
-                ${esc(f)}
-              </div>
-            `).join('')}
-          </div>
-        </div>
+        ${dockHtml}
 
         <div class="card">
           <div class="row between" style="margin-bottom:10px;gap:8px;">
@@ -6079,69 +6329,20 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
 
           ${allCorrect ? `
             <div style="background:#dcfce7;border:2px solid #34d399;border-radius:14px;padding:11px 14px;margin-bottom:12px;color:#065f46;font-weight:800;font-size:14px;">
-              🎉 太厲害了！全部 ${totalBlanks} 個韻母空位 100% 拼對！（特別練習不計零用錢，隨時可按「🔀 亂序再練一次」無限重溫！）
+              🎉 太厲害了！全部 ${totalBlanks} 格 100% 拼對！（特別練習不計零用錢，隨時可按「🔀 亂序再練一次」無限重溫！）
             </div>
           ` : (pthState.checked ? `
             <div style="background:#fff7ed;border:2px solid #fdba74;border-radius:14px;padding:10px 14px;margin-bottom:12px;color:#9a3412;font-weight:800;font-size:13.5px;">
-              📌 目前答對 <strong>${correctCount} / ${totalBlanks}</strong> 個空位！紅色格可以直接拖入新韻母修改，再按「✅ 核對全部答案」喔！
+              📌 目前答對 <strong>${correctCount} / ${totalBlanks}</strong> 格！紅色格可以直接拖入新${toneMode ? '聲調' : '韻母'}修改，再按「✅ 核對全部答案」喔！
             </div>
           ` : '')}
 
           <div class="pth-word-grid">
-            ${pthState.words.map((w, wIdx) => {
-              const blanks = w.parts.map((p, idx) => ({ p, idx, key: `${w.id}|${idx}` })).filter(x => Boolean(x.p.ans));
-              const cardOk = pthState.checked && blanks.every(b => pthState.answers[b.key] === b.p.ans);
-              const cardErr = pthState.checked && blanks.some(b => pthState.answers[b.key] !== b.p.ans);
-              return `
-                <div class="pth-word-card ${cardOk ? 'all-ok' : (cardErr ? 'has-err' : '')}">
-                  <div class="row between" style="margin-bottom:4px;">
-                    <span class="tag num" style="font-size:11px;padding:2px 7px;">${w._secBadge ? esc(w._secBadge) + ' · ' : ''}第 ${wIdx + 1} 題</span>
-                    <div class="row" style="gap:5px;">
-                      ${(cardOk || pthState.showAnswers) ? `<span class="pth-full-reveal">${esc(w.fullPinyin)}</span>` : ''}
-                      <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:12px;"
-                        data-action="pth-speak-word" data-param="${esc(w.speak || w.word)}">🔊 普通話</button>
-                    </div>
-                  </div>
-                  <div class="pth-syllables">
-                    ${w.parts.map((p, pIdx) => {
-                      if (!p.ans) {
-                        return `
-                          <div class="pth-syl">
-                            <div class="pth-py-row"><span class="pth-shown">${esc(p.shown)}</span></div>
-                            <div class="pth-hanzi">${esc(p.ch)}</div>
-                          </div>
-                        `;
-                      }
-                      const slotKey = `${w.id}|${pIdx}`;
-                      const val = pthState.answers[slotKey] || '';
-                      const isOk = pthState.checked && val === p.ans;
-                      const isErr = pthState.checked && val !== p.ans;
-                      const filledStyle = val && !isOk && !isErr ? tileStyle(val) : '';
-                      return `
-                        <div class="pth-syl">
-                          <div class="pth-py-row">
-                            ${p.pre ? `<span class="pth-pre">${esc(p.pre)}</span>` : ''}
-                            <span class="pth-slot ${val ? 'filled' : ''} ${isOk ? 'ok' : (isErr ? 'err' : '')}"
-                              style="${filledStyle}"
-                              data-pth-slot="${esc(slotKey)}"
-                              data-action="pth-slot-tap"
-                              data-param="${esc(slotKey)}"
-                              title="${val ? '點擊移除或拖入新韻母覆蓋' : '拖放韻母到此處'}">
-                              ${val ? esc(val) : '___'}
-                            </span>
-                          </div>
-                          <div class="pth-hanzi">${esc(p.ch)}</div>
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-              `;
-            }).join('')}
+            ${wordsHtml}
           </div>
 
           <div class="row between" style="margin-top:16px;padding-top:12px;border-top:2px dashed #e2e8f0;gap:10px;">
-            <span style="font-size:12.5px;color:var(--muted);">💡 支援手指／滑鼠直接拖放韻母卡，亦可「先點韻母卡 ➔ 再點空位」快速作答。</span>
+            <span style="font-size:12.5px;color:var(--muted);">💡 支援手指／滑鼠直接拖放積木卡，亦可「先點積木卡 ➔ 再點空位」快速作答。</span>
             <div class="row" style="gap:8px;">
               <button type="button" class="btn btn-primary" data-action="pth-check">✅ 核對全部答案（${filledCount}/${totalBlanks}）</button>
               <button type="button" class="btn btn-amber" data-action="pth-shuffle">🔄 再玩一輪</button>
@@ -6155,7 +6356,7 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
     let pthDrag = null;
 
     function clearPthDragHover() {
-      document.querySelectorAll('.pth-slot.drag-over').forEach(el => el.classList.remove('drag-over'));
+      document.querySelectorAll('[data-pth-slot].drag-over').forEach(el => el.classList.remove('drag-over'));
     }
 
     document.addEventListener('pointerdown', (e) => {
@@ -6363,7 +6564,8 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
             SFX.tap();
             renderPthView();
           } else {
-            showToast('💡 請把上方彩色韻母卡拖放到空位（或先點選韻母卡再點空位）！');
+            const kind = isPthToneMode() ? '聲調卡' : '韻母卡';
+            showToast(`💡 請把上方彩色${kind}拖放到空位（或先點選${kind}再點空位）！`);
           }
           break;
         }
@@ -6371,10 +6573,11 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
         case 'pth-check': {
           const slots = getPthSlotKeys();
           if (!slots.length) return;
+          const kind = isPthToneMode() ? '聲調' : '韻母';
           const unfilled = slots.filter(s => !pthState.answers[s.key]).length;
           if (unfilled > 0) {
             SFX.wrong();
-            showToast(`📝 仲有 ${unfilled} 個韻母空位未填，填晒再核對或者直接繼續拖放喔！`);
+            showToast(`📝 仲有 ${unfilled} 個${kind}空位未填，填晒再核對或者直接繼續拖放喔！`);
           }
           pthState.checked = true;
           const okCount = slots.filter(s => pthState.answers[s.key] === s.ans).length;
@@ -6382,10 +6585,10 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
             pthState.practiceRounds += 1;
             SFX.fanfare();
             launchConfetti(50);
-            showToast(`🎉 全部 ${slots.length} 個韻母拼對成功！（特別練習無零用錢，隨時可再玩一輪！）`);
+            showToast(`🎉 全部 ${slots.length} 個${kind}完全答對！（特別練習無零用錢，隨時可再玩一輪！）`);
           } else if (unfilled === 0) {
             SFX.wrong();
-            showToast(`📌 答對 ${okCount} / ${slots.length} 個！請修改紅色空位再核對！`);
+            showToast(`📌 答對 ${okCount} / ${slots.length} 格！請修改紅色空位再核對！`);
           }
           renderPthView();
           break;

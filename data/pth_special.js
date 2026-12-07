@@ -1,4 +1,4 @@
-/* 特別任務：普通話韻母拼對（溫習紙第 3–5 課：單韻母 + 複韻母 Drag & Drop 拼對，不計零用錢、可無限重複） */
+/* 特別任務：普通話韻母拼對（第 3–5 課）＋聲調辨析（全卷 44 詞），無零用錢、可無限重複 */
 (function (global) {
   'use strict';
 
@@ -22,6 +22,61 @@
     eng: { bg: '#99f6e4', border: '#14b8a6', text: '#115e59' },
     ong: { bg: '#f5d0fe', border: '#d946ef', text: '#86198f' }
   };
+
+  const TONE_DEFS = [
+    { id: '1', mark: 'ˉ', label: '第一聲', short: '1聲 ˉ', example: 'ā', bg: '#dbeafe', border: '#3b82f6', text: '#1e40af' },
+    { id: '2', mark: 'ˊ', label: '第二聲', short: '2聲 ˊ', example: 'á', bg: '#dcfce7', border: '#22c55e', text: '#166534' },
+    { id: '3', mark: 'ˇ', label: '第三聲', short: '3聲 ˇ', example: 'ǎ', bg: '#fef3c7', border: '#f59e0b', text: '#92400e' },
+    { id: '4', mark: 'ˋ', label: '第四聲', short: '4聲 ˋ', example: 'à', bg: '#fce7f3', border: '#ec4899', text: '#9d174d' },
+    { id: '0', mark: '·', label: '輕聲',   short: '輕聲 ·', example: 'a', bg: '#f3e8ff', border: '#a855f7', text: '#6b21a8' }
+  ];
+
+  const TONE_MAP = {
+    a: ['a', 'ā', 'á', 'ǎ', 'à'],
+    o: ['o', 'ō', 'ó', 'ǒ', 'ò'],
+    e: ['e', 'ē', 'é', 'ě', 'è'],
+    i: ['i', 'ī', 'í', 'ǐ', 'ì'],
+    u: ['u', 'ū', 'ú', 'ǔ', 'ù'],
+    'ü': ['ü', 'ǖ', 'ǘ', 'ǚ', 'ǜ']
+  };
+
+  const CHAR_TO_PLAIN_TONE = {};
+  Object.entries(TONE_MAP).forEach(([base, arr]) => {
+    arr.forEach((ch, idx) => {
+      if (idx > 0) CHAR_TO_PLAIN_TONE[ch] = { base, tone: String(idx) };
+    });
+  });
+
+  function detectTone(syllable) {
+    for (const ch of String(syllable || '')) {
+      if (CHAR_TO_PLAIN_TONE[ch]) return CHAR_TO_PLAIN_TONE[ch].tone;
+    }
+    return '0';
+  }
+
+  function stripTone(syllable) {
+    let out = '';
+    for (const ch of String(syllable || '')) {
+      out += CHAR_TO_PLAIN_TONE[ch] ? CHAR_TO_PLAIN_TONE[ch].base : ch;
+    }
+    return out;
+  }
+
+  function applyTone(plainSyl, toneId) {
+    const s = String(plainSyl || '');
+    const t = Number(toneId);
+    if (!t || t < 1 || t > 4) return s;
+    // 標準漢語拼音標調規則：a > o > e；i/u 並列標在後（iu 標 u、ui 標 i）
+    if (s.includes('a')) return s.replace('a', TONE_MAP.a[t]);
+    if (s.includes('o')) return s.replace('o', TONE_MAP.o[t]);
+    if (s.includes('e')) return s.replace('e', TONE_MAP.e[t]);
+    if (s.includes('iu')) return s.replace('iu', 'i' + TONE_MAP.u[t]);
+    if (s.includes('ui')) return s.replace('ui', 'u' + TONE_MAP.i[t]);
+    if (s.includes('i')) return s.replace('i', TONE_MAP.i[t]);
+    if (s.includes('u')) return s.replace('u', TONE_MAP.u[t]);
+    if (s.includes('ü')) return s.replace('ü', TONE_MAP['ü'][t]);
+    return s;
+  }
 
   const SECTIONS = [
     {
@@ -90,5 +145,62 @@
     }
   ];
 
-  global.P3_PTH_SPECIAL = { TILE_COLORS, SECTIONS };
+  // 第 2 節（卷頭聲母表下方重點 10 詞）
+  const SECTION2_WORDS = [
+    { id: 's2_1', word: '大家', speak: '大家', fullPinyin: 'dà jiā', badge: '重點詞', parts: [{ ch: '大', full: 'dà' }, { ch: '家', full: 'jiā' }] },
+    { id: 's2_2', word: '缺人', speak: '缺人', fullPinyin: 'quē rén', badge: '重點詞', parts: [{ ch: '缺', full: 'quē' }, { ch: '人', full: 'rén' }] },
+    { id: 's2_3', word: '冠軍', speak: '冠军', fullPinyin: 'guàn jūn', badge: '重點詞', parts: [{ ch: '冠', full: 'guàn' }, { ch: '軍', full: 'jūn' }] },
+    { id: 's2_4', word: '當然', speak: '当然', fullPinyin: 'dāng rán', badge: '重點詞', parts: [{ ch: '當', full: 'dāng' }, { ch: '然', full: 'rán' }] },
+    { id: 's2_5', word: '蘋果', speak: '苹果', fullPinyin: 'píng guǒ', badge: '重點詞', parts: [{ ch: '蘋', full: 'píng' }, { ch: '果', full: 'guǒ' }] },
+    { id: 's2_6', word: '不錯', speak: '不错', fullPinyin: 'bú cuò', badge: '重點詞', parts: [{ ch: '不', full: 'bú' }, { ch: '錯', full: 'cuò' }] },
+    { id: 's2_7', word: '信心', speak: '信心', fullPinyin: 'xìn xīn', badge: '重點詞', parts: [{ ch: '信', full: 'xìn' }, { ch: '心', full: 'xīn' }] },
+    { id: 's2_8', word: '相似', speak: '相似', fullPinyin: 'xiāng sì', badge: '重點詞', parts: [{ ch: '相', full: 'xiāng' }, { ch: '似', full: 'sì' }] },
+    { id: 's2_9', word: '訓練', speak: '训练', fullPinyin: 'xùn liàn', badge: '重點詞', parts: [{ ch: '訓', full: 'xùn' }, { ch: '練', full: 'liàn' }] },
+    { id: 's2_10', word: '葡萄', speak: '葡萄', fullPinyin: 'pú tao', badge: '重點詞', parts: [{ ch: '葡', full: 'pú' }, { ch: '萄', full: 'tao' }] }
+  ];
+
+  // 將任何詞語轉為「聲調辨析」題目格式（每個音節都有 plain 無調拼音與 tone 答案 '1'/'2'/'3'/'4'/'0'）
+  function toToneWord(w, badge) {
+    return {
+      id: `t_${w.id}`,
+      word: w.word,
+      speak: w.speak || w.word,
+      fullPinyin: w.fullPinyin,
+      _secBadge: badge || w.badge || '',
+      toneParts: w.parts.map(p => {
+        const full = p.full || p.shown || '';
+        return {
+          ch: p.ch,
+          full,
+          plain: stripTone(full),
+          ansTone: detectTone(full)
+        };
+      })
+    };
+  }
+
+  const TONE_BANK_SEC2 = SECTION2_WORDS.map(w => toToneWord(w, '第 1–2 課'));
+  // 合併第 3–5 課去重（例如「分類」在第 4、5 課都出現，保留 1 次）
+  const seenWords345 = new Set();
+  const TONE_BANK_345 = [];
+  SECTIONS.forEach(sec => {
+    sec.words.forEach(w => {
+      if (seenWords345.has(w.word)) return;
+      seenWords345.add(w.word);
+      TONE_BANK_345.push(toToneWord(w, sec.badge));
+    });
+  });
+  const TONE_BANK_ALL = [...TONE_BANK_SEC2, ...TONE_BANK_345];
+
+  global.P3_PTH_SPECIAL = {
+    TILE_COLORS,
+    TONE_DEFS,
+    SECTIONS,
+    TONE_BANK_SEC2,
+    TONE_BANK_345,
+    TONE_BANK_ALL,
+    applyTone,
+    stripTone,
+    detectTone
+  };
 })(window);
