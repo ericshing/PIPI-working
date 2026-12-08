@@ -658,6 +658,176 @@
       margin-top: 1px;
     }
 
+    /* ===== 特別專區切換列 & 英文 Ch.6 情境默書卷 ===== */
+    .special-switcher {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .special-tab-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 14px;
+      border-radius: 16px;
+      border: 2.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 15.5px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #cbd5e1;
+      transition: transform .12s ease, border-color .15s ease, background-color .15s ease;
+    }
+    .special-tab-btn:hover { transform: translateY(-2px); }
+    .special-tab-btn.active-pth {
+      background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+      border-color: #0f766e;
+      color: #fff;
+      box-shadow: 0 4px 0 #115e59;
+    }
+    .special-tab-btn.active-en {
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      border-color: #4338ca;
+      color: #fff;
+      box-shadow: 0 4px 0 #3730a3;
+    }
+    .en-sheet {
+      background: #fff;
+      border: 2px solid #cbd5e1;
+      border-radius: 18px;
+      padding: 20px 22px;
+      box-shadow: 0 4px 0 #e2e8f0;
+    }
+    .en-sheet-head {
+      text-align: center;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      position: relative;
+    }
+    .en-score-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 88px;
+      padding: 6px 14px;
+      border: 2.5px solid #334155;
+      border-radius: 10px;
+      font-size: 19px;
+      font-weight: 900;
+      background: #fff;
+      color: #0f172a;
+    }
+    .en-score-box.graded { border-color: #dc2626; color: #dc2626; background: #fff1f2; }
+    .en-score-box.perfect { border-color: #059669; color: #059669; background: #ecfdf5; }
+    .en-cloze-para {
+      font-size: 16.5px;
+      line-height: 2.35;
+      color: #1e293b;
+      margin: 0 0 16px;
+      text-indent: 1.6em;
+    }
+    .en-blank-wrap {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      margin: 0 2px;
+      vertical-align: baseline;
+    }
+    .en-blank-num {
+      font-weight: 900;
+      color: #4338ca;
+      font-size: 15px;
+    }
+    .en-cloze-inp {
+      width: 195px;
+      max-width: 68vw;
+      padding: 2px 8px;
+      border: none;
+      border-bottom: 2.5px solid #64748b;
+      border-radius: 6px 6px 0 0;
+      background: #f8fafc;
+      font-size: 15.5px;
+      font-weight: 800;
+      color: #0f172a;
+      font-family: 'Nunito', system-ui, sans-serif;
+      outline: none;
+      transition: border-color .15s ease, background-color .15s ease;
+    }
+    .en-cloze-inp:focus {
+      border-bottom-color: #4f46e5;
+      background: #eef2ff;
+    }
+    .en-cloze-inp.ok {
+      border-bottom-color: #10b981;
+      background: #dcfce7;
+      color: #065f46;
+    }
+    .en-cloze-inp.err {
+      border-bottom-color: #ef4444;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .en-blank-mark {
+      font-size: 14px;
+      font-weight: 900;
+    }
+    .en-passage-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .en-p-pill {
+      padding: 5px 10px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #334155;
+    }
+    .en-p-pill.active {
+      background: #4f46e5;
+      border-color: #4338ca;
+      color: #fff;
+    }
+    .en-p-pill.done {
+      border-color: #10b981;
+      background: #ecfdf5;
+      color: #047857;
+    }
+    .en-p-pill.done.active {
+      background: #059669;
+      color: #fff;
+    }
+    .en-vocab-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .en-vocab-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1.5px solid #c7d2fe;
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+    .en-vocab-chip:hover { background: #eef2ff; }
+    @media (max-width: 600px) {
+      .special-switcher { grid-template-columns: 1fr; }
+      .en-cloze-inp { width: 165px; font-size: 14.5px; }
+    }
+
     /* ===== Grids & Helpers ===== */
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .between { justify-content: space-between; }
@@ -1466,7 +1636,7 @@
         <button type="button" class="nav-btn" data-action="nav" data-param="calendar">📅 月曆星圖</button>
         <button type="button" class="nav-btn" data-action="nav" data-param="wardrobe">👗 夥伴造型屋</button>
         <button type="button" class="nav-btn" data-action="nav" data-param="writing">✍️ 看圖作文</button>
-        <button type="button" class="nav-btn" data-action="nav" data-param="pth">🗣️ 普通話特訓</button>
+        <button type="button" class="nav-btn" data-action="nav" data-param="special">🎯 特別專區</button>
         <button type="button" class="nav-btn" data-action="nav" data-param="mistakes">📕 錯題區 <span class="nav-badge zero num" id="nav-mcount">0</span></button>
       </nav>
     </div>
@@ -1618,9 +1788,11 @@
       </div>
     </section>
 
-    <!-- 4.5 特別任務：普通話韻母拼對（無零用錢・可無限重複） -->
-    <section id="view-pth" class="view-section hidden">
+    <!-- 4.5 特別專區（普通話特訓 ＋ 英文默書 22 篇；無零用錢・可無限重複） -->
+    <section id="view-special" class="view-section hidden">
+      <div id="special-switcher" class="special-switcher no-print"></div>
       <div id="pth-content"></div>
+      <div id="en-special-content" class="hidden"></div>
     </section>
 
     <!-- 5. 錯題重溫區 -->
@@ -1824,6 +1996,7 @@
   <script src="data/en_90d.js"></script>
   <script src="data/wardrobe_200.js"></script>
   <script src="data/pth_special.js"></script>
+  <script src="data/en_special_cloze.js"></script>
   <script>
   (function () {
     'use strict';
@@ -4577,16 +4750,19 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
           </div>
         </div>
 
-        <div class="card pth-banner" style="margin-bottom:14px;cursor:pointer;" data-action="nav" data-param="pth">
+        <div class="card pth-banner" style="margin-bottom:14px;">
           <div class="row between" style="gap:10px;">
             <div>
               <div class="row" style="gap:8px;margin-bottom:4px;">
-                <strong style="font-size:17px;color:#0f766e;">🗣️ 特別任務：普通話韻母拼對＋聲調辨析</strong>
-                <span class="tag" style="background:#ccfbf1;color:#115e59;">🎯 特別練習 · 不計零用錢 · 可無限重複</span>
+                <strong style="font-size:17px;color:#0f766e;">🎯 特別專區（測驗溫習特訓）</strong>
+                <span class="tag" style="background:#ccfbf1;color:#115e59;">無零用錢 · 可無限重複練習</span>
               </div>
-              <p style="font-size:13px;color:#155e75;margin:0;">Drag & Drop 拖放練習：第 3–5 課單／複韻母拼對 ＋ 全卷 43 詞四聲與輕聲辨析（附標準普通話發音）！</p>
+              <p style="font-size:13px;color:#155e75;margin:0;">內含 <strong>🗣️ 普通話特訓</strong>（韻母拼對＋聲調辨析）及 <strong>🇬🇧 英文 Ch.6 默書特訓</strong>（22 篇仿校內情境填充卷）！</p>
             </div>
-            <button type="button" class="btn btn-primary" style="flex-shrink:0;">進入普通話特訓 ➔</button>
+            <div class="row" style="gap:8px;flex-shrink:0;">
+              <button type="button" class="btn btn-primary btn-sm" data-action="open-special" data-param="pth">🗣️ 普通話特訓</button>
+              <button type="button" class="btn btn-en btn-sm" data-action="open-special" data-param="en">🇬🇧 英文默書 22 篇</button>
+            </div>
           </div>
         </div>
 
@@ -6429,15 +6605,258 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
     document.addEventListener('pointerup', (e) => finishPthPointer(e, false));
     document.addEventListener('pointercancel', (e) => finishPthPointer(e, true));
 
+    /* ==================== 10.6 特別專區切換 & 英文 Ch.6 情境默書填充（22 篇，無零用錢・可無限重複） ==================== */
+    let specialSubTab = 'pth'; // 'pth' | 'en'
+
+    const enSpState = {
+      idx: 0,               // 0 .. PASSAGES.length - 1
+      inputs: {},           // blankIdx (0..9) -> string
+      checked: false,
+      showVocab: false,     // 12 詞發音溫習表（預設收合，模擬真實閉卷默書）
+      showHints: false,     // 首字提示（預設關閉）
+      completedIds: []      // 本次滿分（10/10）篇目 id
+    };
+
+    function getEnSpConfig() {
+      return window.P3_EN_SPECIAL_CLOZE || { VOCAB_12: [], PASSAGES: [] };
+    }
+
+    function normalizeEnPhrase(s) {
+      return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.,!?;:]+$/, '');
+    }
+
+    function makeEnHintMask(phrase) {
+      return String(phrase || '').split(' ').map(w => {
+        if (w.length <= 2) return w;
+        return w[0] + '_'.repeat(Math.min(5, w.length - 1));
+      }).join(' ');
+    }
+
+    function gradeEnSpecialAnswer(raw, expected) {
+      const u = normalizeEnPhrase(raw);
+      const exp = normalizeEnPhrase(expected);
+      if (!u) return { ok: false, tip: '尚未填寫' };
+      if (u === exp) return { ok: true, tip: '' };
+      if (exp === 'an apple pie' && u === 'a apple pie') {
+        return { ok: false, tip: '小陷阱：apple 以元音 a 開頭，要用 an apple pie 喔！' };
+      }
+      if (exp === 'a box of chicken wings' && u === 'a box of chicken wing') {
+        return { ok: false, tip: '小心複數：chicken wings 要加 s 喔！' };
+      }
+      if (exp === 'a packet of potato chips' && u === 'a packet of potato chip') {
+        return { ok: false, tip: '小心複數：potato chips 要加 s 喔！' };
+      }
+      if (exp === 'a packet of french fries' && (u === 'a packet of french fry' || u === 'a packet of french frys')) {
+        return { ok: false, tip: '小心複數串法：french fries（去 y 加 ies）！' };
+      }
+      const core = exp.replace(/^(a|an)\s+(slice|box|packet|bowl|cup|bottle|can)\s+of\s+/, '').replace(/^(a|an)\s+/, '');
+      if (u === core || u === `a ${core}` || u === `an ${core}`) {
+        return { ok: false, tip: `記得寫完整量詞／冠詞：${expected}` };
+      }
+      return { ok: false, tip: `正確答案：${expected}` };
+    }
+
+    function loadEnSpecialPassage(idx) {
+      const cfg = getEnSpConfig();
+      if (!cfg.PASSAGES.length) return;
+      enSpState.idx = ((idx % cfg.PASSAGES.length) + cfg.PASSAGES.length) % cfg.PASSAGES.length;
+      enSpState.inputs = {};
+      enSpState.checked = false;
+    }
+
+    function renderEnSpecialView() {
+      const box = document.getElementById('en-special-content');
+      if (!box) return;
+      const cfg = getEnSpConfig();
+      const passages = cfg.PASSAGES || [];
+      const vocab = cfg.VOCAB_12 || [];
+      if (!passages.length) {
+        box.innerHTML = `<div class="card">尚未載入英文默書題庫。</div>`;
+        return;
+      }
+      if (enSpState.idx >= passages.length) enSpState.idx = 0;
+      const p = passages[enSpState.idx];
+
+      const grades = p.answers.map((ans, i) => gradeEnSpecialAnswer(enSpState.inputs[i] || '', ans));
+      const score = grades.filter(g => g.ok).length;
+      const filledCount = p.answers.filter((_, i) => Boolean(String(enSpState.inputs[i] || '').trim())).length;
+      const isPerfect = enSpState.checked && score === p.answers.length;
+
+      const renderParagraph = (paraText) => {
+        const escaped = esc(paraText);
+        return escaped.replace(/\{\{(\d+)\}\}/g, (_, numStr) => {
+          const n = Number(numStr);
+          const idx = n - 1;
+          const expected = p.answers[idx] || '';
+          const val = enSpState.inputs[idx] || '';
+          const g = grades[idx];
+          const cls = enSpState.checked ? (g.ok ? 'ok' : 'err') : '';
+          const ph = enSpState.showHints ? makeEnHintMask(expected) : '';
+          const mark = enSpState.checked ? (g.ok ? '<span class="en-blank-mark" style="color:#059669;">✓</span>' : '<span class="en-blank-mark" style="color:#dc2626;">✗</span>') : '';
+          return `<span class="en-blank-wrap"><span class="en-blank-num">${n})</span><input type="text" class="en-cloze-inp ${cls}" data-en-sp-blank="${idx}" value="${esc(val)}" placeholder="${esc(ph)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Blank ${n}" />${mark}</span>`;
+        });
+      };
+
+      const wrongDetails = enSpState.checked
+        ? p.answers.map((ans, i) => ({ n: i + 1, ans, val: enSpState.inputs[i] || '', g: grades[i] })).filter(x => !x.g.ok)
+        : [];
+
+      const vocabObjByPhrase = {};
+      vocab.forEach(v => { vocabObjByPhrase[v.phrase] = v; });
+
+      box.innerHTML = `
+        <div class="card" style="background:linear-gradient(135deg,#eef2ff 0%,#f5f3ff 55%,#fef3c7 100%);border:2.5px solid #a5b4fc;">
+          <div class="row between" style="gap:8px;margin-bottom:8px;">
+            <div>
+              <div class="row" style="gap:8px;margin-bottom:4px;">
+                <h2 style="margin:0;font-size:20px;color:#3730a3;">🇬🇧 英文特別默書：Ch.6 快餐飲品情境填充（共 ${passages.length} 篇）</h2>
+                <span class="tag" style="background:#e0e7ff;color:#3730a3;">🎯 特別練習 · 無零用錢 · 可無限重複</span>
+              </div>
+              <p style="font-size:13px;color:#4338ca;margin:0;">
+                仿照校內 <strong>P.3 默書填充卷</strong>（每篇 3 段 × 10 個空位）：根據上下文線索親手默寫完整短語（如 <code>a slice of pizza</code>、<code>an apple pie</code>），按「交卷批改」即刻出分與紅筆提示！
+              </p>
+            </div>
+            <div class="row" style="gap:6px;">
+              <span class="tag ok num">🏆 本次滿分 ${enSpState.completedIds.length} / ${passages.length} 篇</span>
+            </div>
+          </div>
+
+          <div class="row" style="gap:7px;margin-top:8px;">
+            <button type="button" class="btn btn-sm ${enSpState.showVocab ? 'btn-primary' : 'btn-ghost'}" data-action="en-sp-toggle-vocab">
+              ${enSpState.showVocab ? '🙈 收起 12 詞溫習表（開始閉卷默書）' : '📖 打開 12 詞發音溫習表'}
+            </button>
+            <button type="button" class="btn btn-sm ${enSpState.showHints ? 'btn-amber' : 'btn-ghost'}" data-action="en-sp-toggle-hints">
+              ${enSpState.showHints ? '💡 首字提示：已開' : '💡 首字提示：關（閉卷）'}
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" data-action="en-sp-speak-passage">🔊 朗讀短文</button>
+            <button type="button" class="btn btn-sm btn-amber" data-action="en-sp-random">🔀 隨機抽一篇</button>
+          </div>
+
+          ${enSpState.showVocab ? `
+            <div style="background:#fff;border:2px solid #c7d2fe;border-radius:14px;padding:12px;margin-top:10px;">
+              <div class="row between" style="margin-bottom:4px;">
+                <strong style="font-size:14px;color:#3730a3;">📝 本課 12 個必考短語（點擊卡片聽英語發音，默書前先溫熟！）</strong>
+                <span class="tag warn" style="font-size:11.5px;">⚠️ 注意複數 s（wings / fries / chips）及 an apple pie</span>
+              </div>
+              <div class="en-vocab-grid">
+                ${vocab.map(v => `
+                  <div class="en-vocab-chip" data-action="en-sp-speak-word" data-param="${esc(v.phrase)}">
+                    <div>
+                      <strong style="font-size:14px;color:#1e293b;display:block;">${v.emoji} ${esc(v.phrase)}</strong>
+                      <span style="font-size:12px;color:var(--muted);">${esc(v.zh)}</span>
+                    </div>
+                    <span style="font-size:15px;">🔊</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="en-passage-pills" aria-label="選擇篇目">
+            ${passages.map((item, i) => {
+              const done = enSpState.completedIds.includes(item.id);
+              return `<button type="button" class="en-p-pill ${i === enSpState.idx ? 'active' : ''} ${done ? 'done' : ''}" data-action="en-sp-pick" data-param="${i}">${done ? '✅ ' : ''}第 ${i + 1} 篇</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="en-sheet">
+          <div class="en-sheet-head">
+            <div style="font-size:13px;font-weight:800;color:#64748b;">P.3 Book 3A Chapter 6 Spelling · Cloze Practice</div>
+            <h3 style="margin:4px 0 4px;font-size:19px;color:#0f172a;">${esc(p.title)} <span style="font-size:14px;font-weight:700;color:#64748b;">(${esc(p.subtitle)})</span></h3>
+            <div style="font-size:14px;font-weight:800;color:#334155;">Fill in the blanks with suitable vocabulary items from Chapter 6.</div>
+          </div>
+
+          ${p.paragraphs.map(para => `<p class="en-cloze-para">${renderParagraph(para)}</p>`).join('')}
+
+          <div class="row between" style="margin-top:16px;padding-top:14px;border-top:2px dashed #e2e8f0;gap:10px;">
+            <div class="row" style="gap:8px;">
+              <button type="button" class="btn btn-primary" data-action="en-sp-check">✅ 交卷批改（已填 ${filledCount}/10）</button>
+              <button type="button" class="btn btn-ghost" data-action="en-sp-clear">🔄 清空重寫本篇</button>
+              <button type="button" class="btn btn-amber" data-action="en-sp-next">➡️ 下一篇（第 ${((enSpState.idx + 1) % passages.length) + 1} 篇）</button>
+            </div>
+            <div class="en-score-box num ${enSpState.checked ? (isPerfect ? 'perfect' : 'graded') : ''}">
+              ${enSpState.checked ? `${score} / 10` : '&nbsp;&nbsp; / 10'}
+            </div>
+          </div>
+
+          ${isPerfect ? `
+            <div style="margin-top:14px;background:#dcfce7;border:2px solid #34d399;border-radius:14px;padding:12px 14px;color:#065f46;font-weight:800;font-size:14.5px;">
+              🏆 滿分 10 / 10！全部 10 個短語完全串對，好叻呀！（特別默書練習不計零用錢，隨時可點上方切換下一篇或重寫！）
+            </div>
+          ` : ''}
+
+          ${wrongDetails.length > 0 ? `
+            <div style="margin-top:14px;background:#fff1f2;border:2px solid #fda4af;border-radius:14px;padding:12px 14px;">
+              <strong style="font-size:14.5px;color:#be123c;display:block;margin-bottom:8px;">🖍️ 紅筆批改訂正（共 ${wrongDetails.length} 題待修正，你可以直接改完再按「✅ 交卷批改」）：</strong>
+              <div style="display:flex;flex-direction:column;gap:6px;font-size:13.5px;">
+                ${wrongDetails.map(w => {
+                  const vObj = vocabObjByPhrase[w.ans];
+                  return `
+                    <div class="row between" style="background:#fff;border-radius:10px;padding:7px 10px;border:1px solid #fecdd3;gap:8px;">
+                      <div>
+                        <strong style="color:#be123c;">第 ${w.n} 題：</strong>
+                        <span style="color:#64748b;">你填了「${esc(w.val || '空白')}」</span> ➔
+                        <strong style="color:#047857;">${vObj ? vObj.emoji + ' ' : ''}${esc(w.ans)}</strong>
+                        ${vObj ? `<span style="color:#64748b;">（${esc(vObj.zh)}）</span>` : ''}
+                        <div style="font-size:12px;color:#9f1239;margin-top:2px;">💡 ${esc(w.g.tip)}</div>
+                      </div>
+                      <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:12px;" data-action="en-sp-speak-word" data-param="${esc(w.ans)}">🔊 聽讀音</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderSpecialView() {
+      const sw = document.getElementById('special-switcher');
+      const pthPane = document.getElementById('pth-content');
+      const enPane = document.getElementById('en-special-content');
+      const enCount = (getEnSpConfig().PASSAGES || []).length;
+      if (sw) {
+        sw.innerHTML = `
+          <button type="button" class="special-tab-btn ${specialSubTab === 'pth' ? 'active-pth' : ''}" data-action="special-sub" data-param="pth">
+            🗣️ 普通話特訓（韻母拼對＋聲調辨析）
+          </button>
+          <button type="button" class="special-tab-btn ${specialSubTab === 'en' ? 'active-en' : ''}" data-action="special-sub" data-param="en">
+            🇬🇧 英文 Ch.6 默書填空（${enCount} 篇）
+          </button>
+        `;
+      }
+      if (pthPane) pthPane.classList.toggle('hidden', specialSubTab !== 'pth');
+      if (enPane) enPane.classList.toggle('hidden', specialSubTab !== 'en');
+      if (specialSubTab === 'pth') renderPthView();
+      else renderEnSpecialView();
+    }
+
+    document.addEventListener('input', (e) => {
+      const inp = e.target.closest && e.target.closest('[data-en-sp-blank]');
+      if (!inp) return;
+      const idx = Number(inp.dataset.enSpBlank);
+      enSpState.inputs[idx] = inp.value;
+      if (enSpState.checked) {
+        inp.classList.remove('ok', 'err');
+      }
+    });
+
     /* ==================== 11. 切換主分頁與事件委派 ==================== */
     function switchNav(tab) {
       stopSpeaking();
+      if (tab === 'pth') {
+        specialSubTab = 'pth';
+        tab = 'special';
+      }
       activeTab = tab;
       document.querySelectorAll('.nav-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.param === tab);
       });
-      ['lobby', 'park', 'reading', 'calendar', 'wardrobe', 'writing', 'pth', 'mistakes'].forEach(v => {
-        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab);
+      ['lobby', 'park', 'reading', 'calendar', 'wardrobe', 'writing', 'special', 'mistakes'].forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== tab);
       });
       if (tab === 'lobby') renderLobbyView();
       if (tab === 'park') renderTopicList();
@@ -6445,7 +6864,7 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
       if (tab === 'calendar') renderCalendarView();
       if (tab === 'wardrobe') renderWardrobeView();
       if (tab === 'writing') renderWritingView();
-      if (tab === 'pth') renderPthView();
+      if (tab === 'special') renderSpecialView();
       if (tab === 'mistakes') renderMistakesView();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -6620,6 +7039,105 @@ Important: Make enSpell use 3 brand-new P3 English words (NOT apple/school bus/l
         case 'pth-speak-word':
           if (param) speakHK(param, 'zh-CN');
           break;
+
+        case 'open-special':
+          specialSubTab = param === 'en' ? 'en' : 'pth';
+          SFX.tap();
+          switchNav('special');
+          break;
+
+        case 'special-sub':
+          stopSpeaking();
+          specialSubTab = param === 'en' ? 'en' : 'pth';
+          SFX.tap();
+          renderSpecialView();
+          break;
+
+        case 'en-sp-pick':
+          stopSpeaking();
+          loadEnSpecialPassage(Number(param) || 0);
+          SFX.tap();
+          renderEnSpecialView();
+          break;
+
+        case 'en-sp-next':
+          stopSpeaking();
+          loadEnSpecialPassage(enSpState.idx + 1);
+          SFX.pop();
+          renderEnSpecialView();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          break;
+
+        case 'en-sp-random': {
+          stopSpeaking();
+          const list = getEnSpConfig().PASSAGES || [];
+          if (list.length > 1) {
+            let nextIdx = enSpState.idx;
+            while (nextIdx === enSpState.idx) nextIdx = Math.floor(Math.random() * list.length);
+            loadEnSpecialPassage(nextIdx);
+          }
+          SFX.pop();
+          renderEnSpecialView();
+          showToast(`🔀 已隨機抽出第 ${enSpState.idx + 1} 篇默書練習！`);
+          break;
+        }
+
+        case 'en-sp-clear':
+          enSpState.inputs = {};
+          enSpState.checked = false;
+          SFX.tap();
+          renderEnSpecialView();
+          showToast('🔄 已清空本篇全部 10 個空位！');
+          break;
+
+        case 'en-sp-toggle-vocab':
+          enSpState.showVocab = !enSpState.showVocab;
+          SFX.tap();
+          renderEnSpecialView();
+          break;
+
+        case 'en-sp-toggle-hints':
+          enSpState.showHints = !enSpState.showHints;
+          SFX.tap();
+          renderEnSpecialView();
+          break;
+
+        case 'en-sp-speak-word':
+          if (param) speakHK(param, 'en-GB');
+          break;
+
+        case 'en-sp-speak-passage': {
+          const list = getEnSpConfig().PASSAGES || [];
+          const p = list[enSpState.idx];
+          if (p) {
+            const spoken = p.paragraphs.join(' ').replace(/\{\{\d+\}\}/g, ' blank ');
+            speakHK(spoken, 'en-GB');
+          }
+          break;
+        }
+
+        case 'en-sp-check': {
+          const list = getEnSpConfig().PASSAGES || [];
+          const p = list[enSpState.idx];
+          if (!p) return;
+          // 同步畫面上所有 input 的最新值
+          document.querySelectorAll('[data-en-sp-blank]').forEach(inp => {
+            enSpState.inputs[Number(inp.dataset.enSpBlank)] = inp.value;
+          });
+          enSpState.checked = true;
+          const okCount = p.answers.filter((ans, i) => gradeEnSpecialAnswer(enSpState.inputs[i] || '', ans).ok).length;
+          if (okCount === p.answers.length) {
+            if (!enSpState.completedIds.includes(p.id)) enSpState.completedIds.push(p.id);
+            SFX.fanfare();
+            launchConfetti(55);
+            showToast(`🏆 太厲害了！本篇滿分 ${okCount} / ${p.answers.length}！（特別默書練習無零用錢，隨時可做下一篇！）`);
+          } else {
+            SFX.wrong();
+            showToast(`🖍️ 本次得分 ${okCount} / ${p.answers.length}！請參考下方紅筆訂正修改後再交卷！`);
+          }
+          renderEnSpecialView();
+          break;
+        }
 
         case 'wardrobe-cat':
           wardrobeActiveCat = param || 'pet';
